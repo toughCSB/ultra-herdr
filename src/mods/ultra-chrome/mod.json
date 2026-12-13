@@ -1,0 +1,28 @@
+{
+  "place": "none",
+  "overlay": { "kind": "dialog", "width": 700, "height": 0.78 },
+  "title": "Ultra-herdr",
+  "palette": [
+    { "title": "전체 에이전트 사용량", "command": "ultra-chrome.usage", "group": "Ultra" },
+    { "title": "Claude 사용 통계", "command": "ultra-chrome.usage-claude", "group": "Ultra" },
+    { "title": "Codex 사용 통계", "command": "ultra-chrome.usage-codex", "group": "Ultra" },
+    { "title": "AGY 사용 통계", "command": "ultra-chrome.usage-agy", "group": "Ultra" },
+    { "title": "Grok 사용 통계", "command": "ultra-chrome.usage-grok", "group": "Ultra" },
+    { "title": "OpenCode Go 사용 통계", "command": "ultra-chrome.usage-opencode", "group": "Ultra" },
+    { "title": "Codex 한도", "command": "ultra-chrome.quota-codex", "group": "Ultra" },
+    { "title": "Grok 한도", "command": "ultra-chrome.quota-grok", "group": "Ultra" },
+    { "title": "Claude 한도", "command": "ultra-chrome.quota-claude", "group": "Ultra" },
+    { "title": "AGY 한도", "command": "ultra-chrome.quota-agy", "group": "Ultra" },
+    { "title": "OpenCode Go 한도", "command": "ultra-chrome.quota-opencode", "group": "Ultra" },
+    { "title": "모델 사용 한도", "command": "ultra-chrome.quota", "group": "Ultra" },
+    { "title": "에이전트 대화 패널", "command": "tabs-names.open-panel-chat", "group": "Ultra" },
+    { "title": "분할 미니맵", "command": "ultra-chrome.splits", "group": "Ultra" },
+    { "title": "현재 프로젝트 메뉴", "command": "ultra-chrome.project-menu", "group": "Ultra" },
+    { "title": "현재 탭 메뉴", "command": "ultra-chrome.tab-menu", "group": "Ultra" },
+    { "title": "현재 페인 메뉴", "command": "ultra-chrome.pane-menu", "group": "Ultra" }
+  ],
+  "cloned_from": {
+    "name": "workspace-chrome",
+    "version": "0.1.11"
+  }
+}

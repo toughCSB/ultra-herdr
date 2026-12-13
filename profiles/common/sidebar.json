@@ -1,0 +1,105 @@
+{
+  "id": "sidebar",
+  "type": "column",
+  "children": [
+    {
+      "id": "brand",
+      "type": "block",
+      "content": {
+        "mod": "ultra-chrome"
+      },
+      "size": {
+        "px": 46
+      },
+      "window_drag": true
+    },
+    {
+      "id": "usage-side",
+      "type": "block",
+      "size": {
+        "px": 78
+      },
+      "content": {
+        "mod": "agent-usage",
+        "props": {
+          "role": "side"
+        }
+      }
+    },
+    {
+      "id": "sidebar-views",
+      "type": "block",
+      "size": {
+        "px": 39
+      },
+      "content": {
+        "mod": "ultra-chrome",
+        "props": {
+          "sidebarViews": true,
+          "tools": true
+        }
+      }
+    },
+    {
+      "id": "ultra-lists",
+      "type": "column",
+      "children": [
+        {
+          "id": "spaces",
+          "type": "block",
+          "content": {
+            "mod": "ultra-spaces"
+          },
+          "size": {
+            "weight": 1.2550143003463745
+          },
+          "min": 90
+        },
+        {
+          "id": "agents",
+          "type": "block",
+          "content": {
+            "mod": "ultra-agents"
+          },
+          "size": {
+            "weight": 0.7449856996536255
+          },
+          "min": 90
+        }
+      ]
+    },
+    {
+      "id": "archive-launcher",
+      "type": "block",
+      "content": {
+        "mod": "ultra-archive",
+        "props": {
+          "mode": "footer"
+        }
+      },
+      "size": {
+        "px": 46
+      }
+    },
+    {
+      "id": "sidebar-footer",
+      "type": "block",
+      "content": {
+        "mod": "ultra-chrome",
+        "props": {
+          "footer": true
+        }
+      },
+      "size": {
+        "px": 138
+      }
+    }
+  ],
+  "size": {
+    "px": 313
+  },
+  "min": 44,
+  "max": 480,
+  "background": "chrome",
+  "resizable": false
+}

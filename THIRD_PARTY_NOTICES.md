@@ -1,82 +1,25 @@
-# Provider icon provenance
+# Third-party notices / 제3자 고지
 
-The glyph assignments in `providers.mjs` and the independently installed
-`assets/fonts/HerdrAgentIconsMax.ttf` come from
-[hhdebb/herdr-radar](https://github.com/hhdebb/herdr-radar), a fork of
-[qintmb/herdr-icon-agent-ui](https://github.com/qintmb/herdr-icon-agent-ui).
-ultra-herdr uses only the provider glyph assignments and standalone icon font;
-it does not require Radar's runtime, ordering, state animator, or configuration.
+This is the modified Ultra-herdr Desktop 3.0.1 source distribution. The repository's existing [LICENSE](LICENSE) retains the original project's MIT notice. It does not replace the licenses or notices that apply to the third-party portions listed below. References to installed software describe integration requirements; they do not mean that those complete products are bundled here.
 
-## MIT License
+수정된 Desktop 3.0.1 공개본입니다. 저장소의 기존 MIT `LICENSE`는 유지하며, 아래 포함 부분의 별도 라이선스와 고지를 대신하지 않습니다. 설치 연동 제품 전체를 이 저장소에 포함한다는 뜻은 아닙니다.
 
-Copyright (c) 2025 qintmb
-Copyright (c) 2026 herdr-kit contributors
+## Herdr Power Tools and Herdr-derived code
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Portions of `src/mods/agent-usage/`, `src/mods/file-explorer/`, `src/mods/git-panel/`, `src/mods/go-to-file/`, `src/mods/project-search/`, `src/mods/tabs-names/`, and `src/mods/pane-names/` are modified from Herdr Power Tools (source revision `2905ddac`) and, through it or directly, Herdr mods. Changes include Ultra-herdr project-folder selection, multi-agent usage statistics, and tab and pane presentation. These derived portions remain subject to Apache License 2.0 and the applicable upstream attribution. See the retained [Power Tools Apache-2.0 license](docs/licenses/power-tools-LICENSE.txt) and [Power Tools/Herdr notice](docs/licenses/power-tools-NOTICE.txt). File-level change comments provide further detail. Herdr itself and the full Power Tools installation are external prerequisites and are not bundled in this source distribution.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+해당 모드의 Power Tools·Herdr 유래 부분은 수정본입니다. Apache-2.0 원문과 원저작물 고지는 위 두 파일을 참조하세요. Herdr 앱과 Power Tools 전체 설치본은 별도입니다.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+## skillshare
 
-## Marks
+`src/mods/skillshare/main.js` and `loader.js` adapt the upstream skillshare Herdr integration; `inventory.py`, `overview.js`, and `extensions.py` extend this integration in Ultra-herdr. The upstream code is MIT licensed; see the retained [skillshare MIT license](docs/licenses/skillshare-MIT.txt). Other skillshare files required by an installed mod, the skill library, and user configuration are not bundled here.
 
-Marks identify third-party products and do not imply affiliation or endorsement.
-Source attribution retained from Radar:
+`skillshare` 연동 파일은 원본을 수정·확장했습니다. MIT 원문은 위 파일에 있으며, 설치본의 나머지 파일과 개인 스킬·설정은 포함하지 않습니다.
 
-| Icon | Source or owner |
-|---|---|
-| claude | Anthropic `cwc-workshops` (Apache-2.0) |
-| codex | OpenAI `codex` (Apache-2.0) |
-| opencode | anomalyco `opencode` (MIT) |
-| omp | can1357 `oh-my-pi` (MIT) |
-| cline | Cline (MIT) |
-| mastracode | MastraCode (MIT) |
-| kimi | Moonshot AI Kimi Code CLI (Apache-2.0) |
-| kilo | Kilo Code CLI (Apache-2.0) |
-| maki | Maki (MIT) |
-| pi | Pi coding agent |
-| hermes | Hermes Agent |
-| cursor | Cursor (proprietary) |
-| copilot | GitHub Copilot (proprietary) |
-| deepseek | DeepSeek (proprietary) |
-| gemini | Google Gemini (proprietary) |
-| gpt | OpenAI (proprietary) |
-| qwen | Alibaba Qwen (proprietary) |
-| grok | xAI Grok (proprietary) |
-| agy | Google Antigravity (proprietary) |
-| kiro | AWS Kiro (proprietary) |
-| glm | Z.ai / GLM (proprietary) |
-| amp | Amp (proprietary) |
-| devin | Cognition Devin (proprietary) |
-| qodercli | Alibaba Qoder (proprietary) |
+## Icons and provider marks
 
-Marks for cursor, opencode, hermes, copilot, deepseek, gemini, gpt, qwen, agy,
-kiro, and glm were taken from [lobehub/lobe-icons](https://github.com/lobehub/lobe-icons)
-(MIT) and re-normalized by Radar to bare path geometry. The license covers
-packaging, not the trademarks. The standalone Herdr Agent Icons Max font
-contains no JetBrains Mono outlines.
+- `src/mods/ultra-chrome/ui-*.svg` uses Lucide icons under ISC; some icons derive from Feather under MIT. The [Lucide and Feather license record](src/mods/ultra-chrome/ui-license.json) contains the source reference and full notices. The same notices also cover the following SVGs marked as Lucide in that directory, listed here separately from the ui-* manifest.
+  `check.svg`, `chevron-down.svg`, `chevron-right.svg`, `circle-check.svg`, `clock.svg`, `folder.svg`, `git-branch.svg`, `layers.svg`, `minus.svg`, `panel-left.svg`, `pin-off.svg`, `pin.svg`, `plus.svg`, `settings.svg`, `square-pen.svg`, `square.svg`, `x.svg`.
+- The five `src/mods/ultra-chrome/pm-*.svg` provider marks are copied from Provider Monitor's glyph set. The [Provider Monitor license record](src/mods/ultra-chrome/pm-license.json) contains the upstream MIT notices and icon provenance. The license notices for the icon packaging do not grant rights in third-party trademarks. Marks identify products and do not imply affiliation or endorsement.
 
-## Senpi / pi-mono
-
-`integrations/omo/herdr-senpi.mjs` is adapted from Senpi's built-in Herdr
-integration. `omo-blue.json` retains a palette structure derived from the
-Pi/Senpi custom-theme format. Their MIT attribution is preserved in
-[third-party/SENPI_LICENSE](third-party/SENPI_LICENSE).
-
-Source: https://github.com/code-yeongyu/senpi
-Upstream: https://github.com/badlogic/pi-mono
-
-The OMO runtime, Node, Herdr, Ghostty, Windows Terminal, and Jetendard main
-font are not bundled. Their own licenses apply to their installations.
+`ui-*.svg`의 Lucide·Feather 고지와 다섯 `pm-*.svg`의 Provider Monitor 고지는 각각 연결한 파일에 있습니다. 제품 로고·상표는 식별 목적으로 사용하며, 관련 상표권은 별개입니다. 위에 별도로 열거한 Lucide 표기 SVG에도 같은 고지를 적용합니다.

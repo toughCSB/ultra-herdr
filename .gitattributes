@@ -1,8 +1,2 @@
-* text=auto
-*.mjs text eol=lf
-*.js text eol=lf
-*.json text eol=lf
-*.toml text eol=lf
-*.md text eol=lf
-*.ps1 text eol=crlf
-*.ttf binary
+* text=auto eol=lf
+*.png binary

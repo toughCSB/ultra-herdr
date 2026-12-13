@@ -1,0 +1,36 @@
+{
+  "layout": "{\n  \"id\": \"root\",\n  \"theme\": {\n    \"light\": \"ultra-brown\",\n    \"dark\": \"ultra-brown\"\n  },\n  \"children\": [\n    {\n      \"lone\": true\n    }\n  ]\n}\n",
+  "cases": [
+    {
+      "key": "blue",
+      "slot": "  \"theme\": {\n    \"light\": \"ultra-blue\",\n    \"dark\": \"ultra-blue\"\n  },",
+      "veil": false
+    },
+    {
+      "key": "pink",
+      "slot": "  \"theme\": {\n    \"light\": \"ultra-pink\",\n    \"dark\": \"ultra-pink\"\n  },",
+      "veil": false
+    },
+    {
+      "key": "brown",
+      "slot": "  \"theme\": \"ultra-brown\",",
+      "veil": false
+    },
+    {
+      "key": "nova",
+      "slot": "  \"theme\": {\n    \"light\": \"ultra-nova\",\n    \"dark\": \"ultra-nova\"\n  },",
+      "veil": false
+    },
+    {
+      "key": "ray",
+      "slot": "  \"theme\": {\n    \"light\": \"ultra-ray\",\n    \"dark\": \"ultra-ray\"\n  },",
+      "veil": true
+    },
+    {
+      "key": "default",
+      "slot": "  \"theme\": {\n    \"light\": \"paper\",\n    \"dark\": \"graphite\"\n  },",
+      "veil": false
+    }
+  ],
+  "base_slot": "  \"theme\": {\n    \"light\": \"ultra-brown\",\n    \"dark\": \"ultra-brown\"\n  },"
+}

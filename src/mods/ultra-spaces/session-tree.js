@@ -1,0 +1,105 @@
+import {div,svg} from "gpui-kit";
+import {h_flex} from "gpui-base";
+import {panes,spaces,run,openOverlay} from "herdr";
+import {chip,indicator,programIcon,stateName,glyph} from "./nova.js";
+
+export const CHILD_H=23;
+const KEY="ray.sessions.collapsed.v1";
+
+export function readFolded(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(KEY)??"[]");
+    return new Set(Array.isArray(saved)?saved.filter(k=>typeof k==="string"):[]);
+  }catch{return new Set();}
+}
+export function saveFolded(set){
+  localStorage.setItem(KEY,JSON.stringify([...set]));
+}
+
+// Match a placed terminal to a project through its tab, not its cwd, title,
+// or parent. Two machines can have the same local tab and terminal names.
+export function sessionsBySpace(projects,placed,terminals,agents,focus,hidden){
+  const live=new Map(terminals.filter(t=>t.state==="live").map(t=>[t.address,t]));
+  const agentsById=new Map(agents.map(a=>[a.address,a]));
+  const byTab=new Map(),result=new Map(),seen=new Set();
+  for(const p of placed){
+    if(!p.pane||!p.terminal||!p.tab||!live.has(p.terminal)||seen.has(p.pane))continue;
+    seen.add(p.pane);
+    if(!byTab.has(p.tab))byTab.set(p.tab,[]);
+    byTab.get(p.tab).push(p);
+  }
+  for(const s of projects){
+    const items=[];
+    for(const tab of s.tabs??[]){
+      if(tab.settled&&!tab.active)continue;
+      const members=byTab.get(tab.id)??[];
+      for(const [i,p] of members.entries()){
+        const a=agentsById.get(p.terminal),term=live.get(p.terminal);
+        const program=a?.program??p.program??term.program;
+        const provider=program?.name||a?.app||"터미널";
+        const tabName=String(tab.name||"").replace(/^\d+\s*·\s*/,"").split(" › ").pop().trim();
+        const title=(p.title||"").trim();
+        const informative=title&&title!==p.terminal&&!/^(?:[~/]|[a-z]:[\\/]|t[0-9a-z]+$)/i.test(title)&&!title.includes("@");
+        const custom=tabName&&!/^\d+$/.test(tabName)&&tabName!==provider&&!/\s--?\w/.test(tabName);
+        const label=p.name||a?.pane_name||term.name||(custom&&(members.length===1||i===0)?tabName:null)||
+          (a&&informative?title:null)||provider;
+        const name=/\s--?\w/.test(label)?provider:label;
+        items.push({pane:p.pane,terminal:p.terminal,tab:tab.id,program,provider,
+          active:focus?.pane?focus.pane===p.pane:!!focus?.terminal&&focus.terminal===p.terminal,
+          name:hidden?"세션 "+(items.length+1):name,status:a?.status??"idle"});
+      }
+    }
+    if(items.length)result.set(s.id,items);
+  }
+  return result;
+}
+
+function valid(item){
+  return panes().some(p=>p.pane===item.pane&&p.tab===item.tab&&p.terminal===item.terminal);
+}
+export function sessionRow(t,item,last,hidden){
+  const {name,active,pane,terminal,status,provider,program}=item;
+  const hint=[name,provider,hidden?null:terminal,stateName(status)].filter(Boolean).join(" · ");
+  const alert=status==="blocked";
+  const badge=hidden?provider:terminal.split("/").pop();
+  const row=h_flex().id("session-"+pane).flex_1().min_w(0).h(CHILD_H-1).gap(4).px(4)
+    .rounded(7).items_center().cursor_pointer().border_1()
+    .bg(alert?"#472333":active?t.selected:t.chrome)
+    .border_color(active?t.accent:alert?t.blocked:t.chrome)
+    .hover(e=>e.bg(alert?"#57233c":t.hover)).tooltip(hint).accessibility_label(hint)
+    .on_click((_,cx)=>{cx.stop_propagation();if(valid(item))run("pane.focus",{pane});})
+    .on_mouse_down("right",(_,cx)=>{
+      cx.stop_propagation();
+      if(valid(item))openOverlay({mod:"ultra-tools",kind:"popup",width:330,height:490,
+        props:{tool:"menu",tab:"pane",target:{pane,terminal}}});
+    })
+    .child(program?.icon?programIcon(t,program,provider,14):glyph("ui-terminal",t.muted,14))
+    .child(div().flex_1().min_w(0).truncate().text_size(12.5)
+      .text_color(active||alert?t.foreground:t.muted).when(active,e=>e.font_semibold()).child(name))
+    .child(chip(badge,active?t.accent:t.muted,t.background,10).h(16).px(4))
+    .child(status==="idle"?h_flex().size(14).items_center().justify_center().flex_none()
+      .child(div().size(7).rounded_full().border_1().border_color(t.dim)):indicator(t,status,16));
+  const mid=Math.floor(CHILD_H/2);
+  const guide=div().relative().w(22).h(CHILD_H).flex_none()
+    .child(div().absolute().left(12).top(0).h(last?mid+1:CHILD_H).w(1).bg(t.border))
+    .child(div().absolute().left(12).top(mid).w(9).h(1).bg(t.border));
+  return h_flex().h(CHILD_H).flex_none().items_center().child(guide).child(row);
+}
+
+function control(t,id,icon,title,click){
+  return h_flex().id(id).size(19).flex_none().items_center().justify_center().rounded(6)
+    .cursor_pointer().hover(e=>e.bg(t.hover)).tooltip(title).accessibility_label(title)
+    .on_mouse_down("left",(_,cx)=>cx.stop_propagation()).on_mouse_up("left",(_,cx)=>cx.stop_propagation())
+    .on_click((_,cx)=>{cx.stop_propagation();click(cx);})
+    .child(svg("mods/workspace-chrome/"+icon+".svg").size(14).text_color(t.muted));
+}
+
+export function disclosure(t,id,open,toggle){
+  return control(t,"fold-"+id,open?"chevron-down":"chevron-right",open?"세션 접기":"세션 펼치기",toggle);
+}
+export function addTab(t,s){
+  return control(t,"tab-add-"+s.id,"plus","이 프로젝트에 새 터미널 탭",()=>{
+    const now=spaces().find(x=>x.id===s.id&&x.machine===s.machine);
+    if(now)run("tab.new",{space:now.id,folder:now.folder??""});
+  });
+}

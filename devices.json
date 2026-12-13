@@ -1,0 +1,19 @@
+{
+  "Mac": {
+    "transport": "local",
+    "core_id": "UNCONFIGURED",
+    "app_home": "~/.config/herdr-app"
+  },
+  "SV": {
+    "transport": "core",
+    "machine": "CONFIGURE_WITH_HC_MACHINE",
+    "core_id": "UNCONFIGURED",
+    "app_home": "~/.config/herdr-app"
+  },
+  "HOME": {
+    "transport": "ssh-core",
+    "host": "CONFIGURE_WITH_SSH_HOST",
+    "core_id": "UNCONFIGURED",
+    "app_home": "~/.config/herdr-app"
+  }
+}

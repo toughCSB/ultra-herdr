@@ -1,0 +1,69 @@
+// The one tools command host owns these timers even when the footer is hidden.
+import {currentTheme} from "./nova.js";
+import {theme, shared, setShared, panes, exec, appHome, notify} from "herdr";
+import * as herdr from "herdr";
+
+export function startServices(cx) {
+    if (herdr.checking?.()) return;
+    const state = {};
+    cx.timer.every(30000, cx => syncTerminalColors(state, cx, true));
+    let active = null;
+    const tick = (cx) => {
+      if (active && Date.now() - active.started < 35000) return;
+      const addresses = [...new Set(panes().map(p => p.terminal).filter(id => id && !id.includes('/')))];
+      if (!addresses.length) return;
+      const attempt = { started: Date.now() }; active = attempt;
+      cx.spawn(async (cx) => {
+        try {
+          const r = await exec('node', [appHome() + '/mods/ultra-chrome/recovery.mjs', JSON.stringify({ addresses })], { timeout: 25000 });
+          if (active !== attempt) return;
+          const result = JSON.parse(r.stdout);
+          if (!Array.isArray(result.events) || !Array.isArray(result.errors)) throw new Error('대화 복구 응답 형식 오류');
+          const value = { events: result.events, errors: result.errors, observations: result.observations ?? [] };
+          const previous = shared('ultra.recovery.status');
+          if (JSON.stringify(previous) !== JSON.stringify(value)) {
+            setShared('ultra.recovery.status', value);
+            if (value.errors.length) notify({ title: '대화 복구 확인 필요', body: value.errors.map(e => `${e.address ?? ''}: ${e.message}`).join('\n'), level: 'warning' });
+          }
+        } catch (error) {
+          if (active === attempt) setShared('ultra.recovery.status', { events: [], errors: [{ message: String(error.message ?? error) }] });
+        } finally { if (active === attempt) { active = null; cx.notify(); } }
+      });
+    };
+    cx.timer.every(15000, tick);
+    tick(cx);
+    return state;
+}
+
+export function syncTerminalColors(state, cx, refresh = false, name = currentTheme()) {
+    if (herdr.checking?.()) return;
+    const t = theme();
+    const request = { name, background: t.background, foreground: name === 'ultra-pink' ? '#a82f67' : t.foreground,
+      addresses: [...new Set([...panes().map(p => p.terminal), ...herdr.terminals().filter(t => t.status?.app === 'codex').map(t => t.address)].filter(Boolean))].sort() };
+    const stamp = JSON.stringify(request);
+    if (state.colorsBusy || Date.now() < (state.colorsRetryAt ?? 0) || (!refresh && stamp === state.colorsStamp)) return;
+    state.colorsBusy = true;
+    cx.spawn(async cx => {
+      let receipt = {name, unconfirmed:true};
+      try {
+        const result = await exec('node', [appHome() + '/mods/ultra-chrome/theme-state.mjs', stamp], { timeout: 15000 });
+        const summary = JSON.parse(result.stdout);
+        const counts = [summary.written, summary.protected, summary.failed, summary.skipped];
+        if (!counts.every(n => Number.isInteger(n) && n >= 0) ||
+            (result.code !== 0 && !summary.failed) ||
+            counts.reduce((sum,n) => sum+n, 0) !== request.addresses.length) throw new Error('Invalid palette receipt');
+        receipt = {name, written:summary.written, protected:summary.protected, failed:summary.failed, skipped:summary.skipped};
+        if (result.code !== 0 || summary.failed) throw new Error('Terminal color sync incomplete');
+        state.colorsStamp = stamp;
+      } catch (error) {
+        state.colorsStamp = null;
+        state.colorsRetryAt = Date.now() + 10000;
+        console.log('ultra terminal colors:', String(error));
+      } finally {
+        state.colorsBusy = false;
+        const last = shared("ultra.colors.last");
+        if (Object.keys(receipt).some(key => last?.[key] !== receipt[key])) setShared("ultra.colors.last", receipt);
+        cx.notify();
+      }
+    });
+  }

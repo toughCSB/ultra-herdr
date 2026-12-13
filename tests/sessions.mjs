@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
+const {sameFolder,resumeArgs,liveMatch,targetPlan}=await import(pathToFileURL(process.cwd()+'/src/mods/ultra-tools/sessions-model.mjs'));
+const id='01900001-0000-7000-8000-000000000008';
+const row={agent:'Codex',id,cwd:'/work/project',on:null,windows:false};
+assert.deepEqual(resumeArgs(row),['codex','--no-daemon','resume',id]);
+assert.deepEqual(resumeArgs({...row,agent:'Claude'}),['claude','--resume',id]);
+assert.throws(()=>resumeArgs({...row,id:'--last'}));
+assert.throws(()=>resumeArgs({...row,cwd:'project'}));
+assert.equal(sameFolder('C:\\Work\\Project\\','c:/work/project',true),true);
+assert.equal(sameFolder('/work/A','/work/a',false),false);
+const space={id:'sp1',machine:null,folder:'/work/project'};
+assert.deepEqual(targetPlan(row,[space],new Set()),['tab.new',{space:'sp1',folder:row.cwd,argv:resumeArgs(row)}]);
+assert.throws(()=>targetPlan(row,[space],new Set(['sp1'])),/보관함/);
+assert.throws(()=>targetPlan(row,[space,{...space,id:'sp2'}],new Set()),/여러/);
+assert.deepEqual(targetPlan({...row,on:'sv',cwd:'C:\\work\\project',windows:true},[],new Set())[0],'space.new');
+const t={address:'t1',state:'live',cwd:'/work/project',pid:100,created_ms:1000,
+  status:{app:'codex'},foreground:{pid:101,cwd:'/work/project'},labels:{'ultra.resume':JSON.stringify({id,created:1000,rootPid:100,agentPid:101})}};
+assert.deepEqual(liveMatch(row,[t],[{terminal:'t1',pane:'p1'}]),{kind:'open',pane:'p1',address:'t1'});
+assert.equal(liveMatch(row,[{...t,labels:{}}],[{terminal:'t1',pane:'p1'}]).kind,'uncertain');
+assert.equal(liveMatch({...row,id:'01900001-0000-7000-8000-000000000009'},[t],[{terminal:'t1',pane:'p1'}]).kind,'closed');
+assert.equal(liveMatch(row,[{...t,foreground:{...t.foreground,pid:999}}],[{terminal:'t1',pane:'p1'}]).kind,'uncertain');
+const claude={...t,status:{app:'claude-code'},labels:{}};
+assert.equal(liveMatch({...row,agent:'Claude'},[claude],[{terminal:'t1',pane:'p1'}],{'t1':id}).kind,'open');
+assert.equal(liveMatch({...row,agent:'Claude'},[claude],[{terminal:'t1',pane:'p1'}]).kind,'uncertain');
+console.log('sessions model tests passed');
