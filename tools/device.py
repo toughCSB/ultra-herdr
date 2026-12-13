@@ -217,10 +217,11 @@ def app_status():
             'app_error': status.get('stderr') if status['code'] else None}
 
 
-def health(home, check=False):
+def health(home, check=False, *, removed=()):
     markers = (*POWER_INSTALLED_MARKERS.values(), 'mods/skillshare/inventory.py')
     names = managed_mods((path for path in markers if (home / path).is_file()), installed=True)
-    checks = {name: command(['herdr-app', 'check', str(home / 'mods' / name)]) for name in names} if check else None
+    checks = {name: command(['herdr-app', 'check', str(home / 'mods' / name)])
+              for name in names if f'mods/{name}/main.js' not in removed} if check else None
     result = app_status()
     result['file_errors'] = [p.name for p in home.glob('*.error') if p.stat().st_size]
     if check:
@@ -494,7 +495,12 @@ def dispatch(request, home=None, state=None):
                 raise RuntimeError('Receipt changed; rollback would discard a newer installation')
             previous = external_missing_mods(home)
             restore(home, state, record, 'after', 'before')
-            result = health(home, True)
+            # A first install can create entire mods. Do not load an entry point
+            # just removed by this backup. Keep normal install/status checks strict.
+            removed = {path for path, item in record['files'].items()
+                       if path.endswith('/main.js') and item['before'] is None
+                       and not target(home, path).exists()}
+            result = health(home, True, removed=removed)
             ensure_healthy(result, previous, read(home / 'layouts/ultra-herdr.json') or b'')
             return {'rolled_back': name, 'health': result}
         raise ValueError('Unknown action')

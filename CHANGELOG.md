@@ -2,11 +2,16 @@
 
 이 저장소의 기본 브랜치는 3.0.1부터 Herdr Desktop용입니다. 예전 TUI 설치 파일은 이전 커밋에서 확인할 수 있습니다.
 
-The default branch now ships Ultra-herdr Desktop 3.0.1. The previous TUI plugin remains in Git history.
+The default branch switched to Ultra-herdr Desktop at 3.0.1. The previous TUI plugin remains in Git history.
 
 - Set up your own Herdr Core profiles with `tools/configure.py`. Local identities stay outside Git.
 - Pick the Codex account locally on each device. Missing or invalid account choices never select a different account.
 - Version 3.0.1 checks the task and Core acknowledgement before clearing unread results. Version 3.0.0 unified status, quota and deployment checks across profiles.
+
+## 3.0.2 — 2026-12-13
+
+- 첫 설치를 되돌린 뒤 정상적으로 제거된 모드까지 로딩 검사해 실패로 표시하던 문제를 수정했다. 복원된 기존 모드와 평상시 설치·상태 검사는 유지한다.
+- Fixed a false load error after reverting a first installation. Restored Ultra mods are still checked.
 
 ## 3.0.1 — 2026-12-13
 

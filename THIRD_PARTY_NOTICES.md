@@ -1,8 +1,8 @@
 # Third-party notices / 제3자 고지
 
-This is the modified Ultra-herdr Desktop 3.0.1 source distribution. The repository's existing [LICENSE](LICENSE) retains the original project's MIT notice. It does not replace the licenses or notices that apply to the third-party portions listed below. References to installed software describe integration requirements; they do not mean that those complete products are bundled here.
+This is the modified Ultra-herdr Desktop 3.0.2 source distribution. The repository's existing [LICENSE](LICENSE) retains the original project's MIT notice. It does not replace the licenses or notices that apply to the third-party portions listed below. References to installed software describe integration requirements; they do not mean that those complete products are bundled here.
 
-수정된 Desktop 3.0.1 공개본입니다. 저장소의 기존 MIT `LICENSE`는 유지하며, 아래 포함 부분의 별도 라이선스와 고지를 대신하지 않습니다. 설치 연동 제품 전체를 이 저장소에 포함한다는 뜻은 아닙니다.
+수정된 Desktop 3.0.2 공개본입니다. 저장소의 기존 MIT `LICENSE`는 유지하며, 아래 포함 부분의 별도 라이선스와 고지를 대신하지 않습니다. 설치 연동 제품 전체를 이 저장소에 포함한다는 뜻은 아닙니다.
 
 ## Herdr Power Tools and Herdr-derived code
 

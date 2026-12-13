@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "version": "3.0.1",
+  "version": "3.0.2",
   "inputs": {
-    "VERSION": "06e3fe4a7a1884d20d81cc7065ca8cfd4c394ec602c4d180ddc39bbd4f7da521",
+    "VERSION": "3fc0bf8d7ddbfe77eb4074c0b03d6567d7874a25ea4144aadea6686fcd5f6feb",
     "devices.json": "0144240ee7ddb542c8779200a801eb5786e7ae0be76170bfbd6e953de9e2d659",
     "profiles/HOME/keys.json": "ef09ed755d3157ec01e66865c7faeedea6da3c536101476d9458d9f01f930a10",
     "profiles/HOME/layout.json": "24e918f45051ecc15a69c807977297b6686b90559e29fa4a4eebbed77512247c",
@@ -219,7 +219,7 @@
     "src/themes/ultra-pink.json": "5102e6c7ad0084daddf63edb13343681d77c016e24d7548ae499b138d432fb49",
     "src/themes/ultra-ray.json": "dc69eabc3d3c302f14b0a841e422674f313149aa7932f1c1acdaed38e4782980",
     "tools/configure.py": "5b3386b60b4e3f78b7e09ac1278cd4e1915cef85d6f891b0ccd9212eb6115fda",
-    "tools/device.py": "25a3831c7ab0d8e8c18fb49564b4d7f09f308f6f10c708da294976fb5362a1f4",
+    "tools/device.py": "d0aa5af87d8e0f69e3dbeefed4cbed0d3f4099c29b2b51557d872b9a8a8972dc",
     "tools/fleet_status.py": "3dfa975bc570ef5ff0e2e66489e7f5415aa30cb34a2412debbf05a95d9e20f12",
     "tools/install_composer_adapter.py": "36408d85e87cbb4bcb883d6d2404e280b4e99b63e1e6ec4a5a8b607738e94f2c",
     "tools/release_artifact.py": "af9867d421aea94486393a52623e35fbfee921aea155802330155622fa312c59",

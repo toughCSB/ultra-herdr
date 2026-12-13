@@ -123,6 +123,26 @@ class DeviceTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), self.preserved)
         self.assertFalse((self.state / 'installed.json').exists())
 
+    def test_rollback_checks_restored_mods_but_not_removed_entrypoints(self):
+        original = self.home / 'mods/ultra-picker/main.js'
+        original.parent.mkdir(parents=True)
+        original.write_text('export default class PreviousPicker {}')
+        receipt = self.dispatch(self.request())['receipt']
+        calls = []
+
+        def check_existing(argv, timeout=25):
+            if argv[:2] == ['herdr-app', 'check']:
+                folder = Path(argv[2])
+                self.assertTrue((folder / 'main.js').is_file(), folder.name)
+                calls.append(folder.name)
+            return self.command(argv, timeout)
+
+        with patch.object(device, 'command', side_effect=check_existing):
+            self.dispatch({**self.request(), 'action': 'rollback', 'backup': receipt['backup']})
+        self.assertEqual(calls, ['ultra-picker'])
+        self.assertEqual(original.read_text(), 'export default class PreviousPicker {}')
+        self.assertFalse((self.home / 'mods/ultra-agents/main.js').exists())
+
     def test_fleet_baseline_and_key_diff_are_per_device(self):
         self.dispatch(self.request())
         raw = (self.home / device.BASELINE).read_bytes()

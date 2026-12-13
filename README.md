@@ -6,7 +6,7 @@
 
 [한국어](README.md)　·　[English](README.en.md)　｜　[설치](#설치하기)　·　[메뉴와 단축키](docs/GUIDE.ko.md)　·　[업데이트와 복원](#업데이트와-복원)
 
-[**3.0.1**](CHANGELOG.md)　 /　 Herdr Desktop　 /　 macOS · Windows
+[**3.0.2**](CHANGELOG.md)　 /　 Herdr Desktop　 /　 macOS · Windows
 
 </div>
 
