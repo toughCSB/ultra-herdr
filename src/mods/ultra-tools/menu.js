@@ -1,4 +1,5 @@
-import {launchFolder} from "./project-identity.js";
+import {launchFolder,pinId} from "./project-identity.js";
+import {favorites,projectPins,updateFavorite,updateProjectPin} from "./project-favorites.js";
 import {div,svg} from "gpui-kit";
 import {checking,exec,focused,openOverlay,panes,props,run,spaces,terminals,theme} from "herdr";
 import {button,input,line,list,note,row} from "./ui.js";
@@ -22,6 +23,10 @@ export const menuIcons={
   "move-tab-right":"ui-arrow-right",
   "close-tab":"ui-circle-x",
   "rename-space":"ui-pencil",
+  "pin-space":"pin",
+  "unpin-space":"pin-off",
+  "favorite-space":"favorite",
+  "unfavorite-space":"favorite-on",
   "note":"ui-notebook-pen",
   "notes":"ui-notebook-pen",
   "sessions":"ui-file-clock",
@@ -42,7 +47,7 @@ export const menuIcons={
 function commandIcon(item,t){
   const icon=item.id==="zoom"&&item.unzoom?"ui-minimize-2":menuIcons[item.id];
   return svg("mods/ultra-chrome/"+icon+".svg").size(19).flex_none()
-    .text_color(item.danger?t.blocked:t.foreground);
+    .text_color(item.danger?t.blocked:item.id==="unfavorite-space"?t.ansi3:t.foreground);
 }
 const targetOf = p => p?.target ?? {};
 const allPanes = () => panes();
@@ -120,6 +125,12 @@ export function menuItems(target,git=null) {
   }
   if (target.scope === "space" && space) {
     result.push(rowDef("new-tab","이 프로젝트에 새 탭",["tab.new",{space:space.id}]));
+    const key=pinId(space),pinned=projectPins().has(key);
+    const favorite=favorites().items.includes(key);
+    result.push(rowDef(favorite?"unfavorite-space":"favorite-space",favorite?"즐겨찾기 해제":"즐겨찾기 추가",null,
+      {favoriteSpace:key,identity:space.id}));
+    result.push(rowDef(pinned?"unpin-space":"pin-space",pinned?"프로젝트 고정 해제":"프로젝트 고정",null,
+      {pinSpace:key,identity:space.id}));
     result.push(rowDef("rename-space","프로젝트 이름 변경",["space.rename",{id:space.id}],{rename:true}));
     result.push(rowDef("note","프로젝트 메모",null,{tool:"notes"}));
     result.push(rowDef("sessions","이전 세션",null,{tool:"sessions"}));
@@ -173,6 +184,20 @@ export class Menu {
   }
   perform(item,cx) {
     const host=this.host;
+    if(item.favoriteSpace){
+      const space=findSpace(item.identity);
+      if(space && pinId(space)===item.favoriteSpace)
+        updateFavorite(item.favoriteSpace,item.id==="favorite-space"?"add":"remove");
+      host.dismiss();
+      return;
+    }
+    if(item.pinSpace){
+      const space=findSpace(item.identity);
+      if(space && pinId(space)===item.pinSpace)
+        updateProjectPin(space,item.id==="pin-space");
+      host.dismiss();
+      return;
+    }
     if(item.danger) {
       if(item.park){this.confirmPark=true;cx.notify();return;}
       this.confirm={kind:item.kind,id:item.identity};

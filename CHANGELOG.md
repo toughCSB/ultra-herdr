@@ -8,6 +8,47 @@ The default branch switched to Ultra-herdr Desktop at 3.0.1. The previous TUI pl
 - Pick the Codex account locally on each device. Missing or invalid account choices never select a different account.
 - Version 3.0.1 checks the task and Core acknowledgement before clearing unread results. Version 3.0.0 unified status, quota and deployment checks across profiles.
 
+## 3.5.1 — 2026-12-16
+
+- Codex 입력창 색상 오버레이(`composer-colors.cjs`)에 DEC Synchronized Output(`\x1b[?2026h`..`\x1b[?2026l`)과 열 너비(`cols`) 가드를 추가해 스트리밍 중 화면 깨짐과 열 초과 줄바꿈 점프를 방지했다.
+- 보관함·사이드바·기기·복구 백그라운드 폴링에서 상태 변화가 없을 때 불필요한 `shared.json` 재기록과 전체 UI 재렌더링(`cx.notify()`)을 제거했다.
+- Wrapped the Codex composer color overlay in DEC Synchronized Output (`?2026h`..`?2026l`) with column-width guards to prevent mid-render tearing and wrap jumps, and eliminated idle `shared.json` rewrites and redundant UI redraws across background pollers.
+
+## 3.5.0 — 2026-12-16
+
+- 프로젝트 즐겨찾기(기기 간 표시 순서 포함)와 프로젝트 상단 고정을 각 머신의 Core 문서(`ultra-herdr-sidebar`)로, 에이전트 고정을 터미널 Core 레이블(`ultra.agent.pin`)로 실시간 동기화한다.
+- Syncs project favorites (including cross-device order) and project pins via per-machine Core documents (`ultra-herdr-sidebar`), and agent pins via Core terminal labels (`ultra.agent.pin`).
+
+## 3.4.0 — 2026-12-15
+
+- 프로젝트 행의 별표·새 탭 버튼을 정리해 즐겨찾기 관리와 우클릭 메뉴로 통합하고, 왼쪽 아이콘에 작은 금색 별 배지를 표시한다. 각 기기별 프로젝트·세션·에이전트를 확인 필요·작업 중 우선으로 정렬하고 Ray 상태 배경색을 구분한다.
+- Moved favorite and new-tab actions to the manager and context menu with a gold star badge on project icons, prioritized needs-attention and working rows per machine, and added distinct Ray status backgrounds.
+
+## 3.3.1 — 2026-12-15
+
+- 사용량 링 카드 여백을 확보하고 AGY 링 클릭으로 주간·5시간 한도를 전환할 수 있게 했다.
+- Improved quota ring card spacing and added click-to-toggle weekly/5h cadence switching on the AGY ring.
+
+## 3.3.0 — 2026-12-15
+
+- 사용량 위젯을 AGY·Codex·Claude·Grok·OpenCode Go 카드 순으로 개편하고, Windows 기본 Codex 계정 검증과 AGY 모델 그룹별 상세 한도 조회를 추가했다.
+- Reorganized the usage widget into per-provider cards, added Windows default Codex account verification, and added detailed per-group AGY quota inspection.
+
+## 3.2.1 — 2026-12-14
+
+- Codex가 비동기 질문(`request_user_input_async`) 응답을 기다리는 동안 사이드바 상태를 **확인 필요**로 표시한다.
+- Surfaces unanswered asynchronous Codex questions as needs-attention until replied to.
+
+## 3.2.0 — 2026-12-14
+
+- 프로젝트 목록 상단에 **즐겨찾기** 섹션과 순서 관리를 추가하고, 고정 배지 및 Ray 14px 상태 아이콘을 통일했다.
+- Added the **Favorites** section with custom ordering, pin badges on project/agent icons, and unified 14px Ray status markers.
+
+## 3.1.0 — 2026-12-14
+
+- 기기별 최근 작업 정렬, 프로젝트 우클릭 상단 고정, Ray 선택·상태 강조와 상태 카운트 순환 이동을 추가했다.
+- Added per-machine recent-work sorting, project pinning, Ray selection/status highlights, and clickable status-count cycling.
+
 ## 3.0.2 — 2026-12-13
 
 - 첫 설치를 되돌린 뒤 정상적으로 제거된 모드까지 로딩 검사해 실패로 표시하던 문제를 수정했다. 복원된 기존 모드와 평상시 설치·상태 검사는 유지한다.

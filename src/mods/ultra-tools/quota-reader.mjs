@@ -1,4 +1,5 @@
-// Read local status caches only. Never forward a log, command, token or account ID.
+// Only metering fields leave the reader. AGY can also use its official CLI.
+import {readAgy} from "./agy-quota.mjs";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {monitorEntry,recordAgy,statusLimits,mergeProviderReadings} from "./quota-sources.mjs";
@@ -9,6 +10,7 @@ import {readFile,stat} from "node:fs/promises";
 const home=homedir(), now=Date.now(), AGE=6*3600000;
 const providers={};
 const primary={};
+let agyEntry;
 const enabled=process.argv.slice(2);
 const stamp=x=>typeof x==="number"?(x<1e11?x*1000:x):Date.parse(x);
 async function json(file){
@@ -59,6 +61,7 @@ async function monitor(){
     ["-I","-B","-X","utf8",script],{timeout:3500,windowsHide:true,maxBuffer:262144});
   for(const [id,entry] of Object.entries(JSON.parse(stdout))){
     if(!enabled.includes(id)||!["claude","codex","grok","agy","opencode"].includes(id))continue;
+    if(id==="agy"){agyEntry=entry;continue;}
     if(id==="codex"&&!entry.verified)continue;
     const collect=(key,slot,pct,reset,at,model=false)=>{
       if(!Number.isFinite(pct)||pct<0||pct>100||!Number.isFinite(at)||at>now||now-at>=AGE||
@@ -72,10 +75,14 @@ async function monitor(){
     value.cadence=entry.cadence;
     value.basis=entry.basis;
     if(id==="codex"){value.slot=entry.slot;value.verified=true;}
-    if(id==="agy")value.family=entry.family;
   }
 }
 await Promise.allSettled([enabled.includes("agy")&&agy(),monitor(),enabled.includes("claude")&&claude()]);
 // Local side-channel snapshots may fill a missing window, never replace
 // Provider Monitor's selected account or its chosen reporting window.
-console.log(JSON.stringify(mergeProviderReadings(providers,primary)));
+const result=mergeProviderReadings(providers,primary);
+if(enabled.includes("agy")){
+  const current=await readAgy(agyEntry,enabled.includes("--refresh-agy"));
+  if(current)result.agy=current;
+}
+console.log(JSON.stringify(result));

@@ -66,7 +66,7 @@ function liveLimits(data, meters, enabled, now) {
     const old=data[id]??{};
     if (id==="codex" && !m?.verified) { data.codex=null; continue; }
     const slot=id==="opencode"?"month":"week";
-    const cur=id==="agy" && m?.family==="3p" ? m.models?.["Claude · GPT 주간"] : m?.[slot];
+    const cur=id==="agy" && !m?.groups && m?.family==="3p" ? m.models?.["Claude · GPT 주간"] : m?.[slot];
     const short=valid(m?.short)?m.short:null;
     if (!valid(cur)) {
       if (id==="codex") data.codex=null;

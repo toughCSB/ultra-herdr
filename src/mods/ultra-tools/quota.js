@@ -2,7 +2,7 @@ import {div, PathBuilder} from "gpui-kit";
 import {h_flex, v_flex} from "gpui-base";
 import {exec, appHome, home, readTextFile, shared, theme, props, setShared, openOverlay} from "herdr";
 import {pmMark} from "./quota-ui.js";
-import {PM_PROVIDERS,PM_KEY,quotaReading,quotaGroups,refreshMeters} from "./quota-policy.js";
+import {PM_PROVIDERS,PM_KEY,quotaReading,quotaGroups,refreshMeters,pmValue} from "./quota-policy.js";
 export {quotaReading,quotaGroups} from "./quota-policy.js";
 import {button, line, list, note} from "./ui.js";
 
@@ -43,8 +43,42 @@ function remainingTime(resets, now) {
   return [d&&`${d}일`,h&&`${h}시간`,min&&`${min}분`].filter(Boolean).join(" ") || "1분 미만";
 }
 
-export async function readMeters(){
-  return refreshMeters({shared,setShared,exec,appHome,enabled:id=>shared("agent-usage."+id)!==false});
+function agyCards(rows,selected,now,t){
+  const grouped=new Map();
+  for(const row of rows){
+    if(!grouped.has(row.name))grouped.set(row.name,[]);
+    grouped.get(row.name).push(row);
+  }
+  const result=[];
+  for(const [name,items] of grouped){
+    const detail=items[0].detail;
+    const title=name==="Gemini Models"?"Gemini 모델":name==="Claude and GPT models"?"Claude 및 GPT 모델":name;
+    const card=v_flex().flex_none().w_full().p(11).gap(6).rounded(9)
+      .bg(t.surface).border_1().border_color(t.border)
+      .child(line().child(div().flex_1().min_w(0).truncate().font_semibold().text_size(14).child(title))
+        .when(name===selected,el=>el.child(note("위젯 표시 중").text_color(t.accent))))
+      .when(!!detail,el=>el.child(div().text_color(t.muted).text_size(11).child(detail)));
+    for(const row of items){
+      const period=({short:"5시간",week:"주간"})[row.slot]??row.label;
+      const color=row.slot==="short"?t.ansi3:t.ansi2;
+      const count=row.count!=null;
+      const pct=n=>n>0&&n<1?"<1%":Math.round(n)+"%";
+      const reset=row.resets?formatDate(row.resets)+" 초기화":"초기화 시각 미정";
+      card.child(v_flex().flex_none().gap(4)
+        .child(line().child(div().min_w(40).text_size(12).font_semibold().child(period))
+          .child(div().text_color(color).font_bold().text_size(13).child(count?row.count+"개 남음":pct(row.remaining)+" 남음"))
+          .when(!count,el=>el.child(note(pct(row.used)+" 사용").text_size(11)))
+          .child(div().flex_1()).child(note(reset).text_size(11)
+            .tooltip(row.resets?remainingTime(row.resets,now)+" 남음":reset)))
+        .when(!count,el=>el.child(h_flex().h(4).rounded(2).bg(t.border)
+          .when(row.remaining>0,bar=>bar.child(div().h(4).rounded(2).bg(color).w(row.remaining+"%"))))));
+    }
+    result.push(card);
+  }
+  return result;
+}
+export async function readMeters(forceAgy=false){
+  return refreshMeters({shared,setShared,exec,appHome,enabled:id=>shared("agent-usage."+id)!==false,forceAgy});
 }
 export class Quota {
   constructor(host) { this.host=host; this.provider=SOURCES[props()?.provider]?props().provider:"codex"; this.snapshot=null; }
@@ -56,12 +90,15 @@ export class Quota {
     this.provider=provider;
     cx.notify();
   }
-  load(cx) {
+  load(cx,forceAgy=false) {
+    if(this.busy)return;
+    this.busy=true;
     cx.spawn(async cx => {
       try { this.snapshot=JSON.parse(await readTextFile(`${home()}/.local/state/herdr-usage/view.json`)); }
       catch { this.snapshot=null; }
-      try {await readMeters();}
+      try {await readMeters(forceAgy);}
       catch { /* The shared publisher invalidates Codex after a failed read. */ }
+      this.busy=false;
       if (!this.host.closed) cx.notify();
     });
   }
@@ -91,6 +128,11 @@ export class Quota {
     const section=text=>div().flex_none().py(4).text_color(t.muted).font_semibold().child(text);
     const cards=[];
     if(!enabled)cards.push(note("Power Tools에서 사용량 조회가 꺼져 있습니다."));
+    else if(agy&&fresh?.groups?.length){
+      const period=props()?.period;
+      cards.push(...agyCards(models,pmValue("agy",fresh,now,period,!!period)?.group,now,t));
+      if(!models.length)cards.push(note("유효한 한도가 없습니다. 새로고침해 주세요."));
+    }
     else {
       if(this.provider==="codex"&&!windows.length)cards.push(note("지정한 계정의 유효한 한도를 확인할 수 없습니다."));
       if(!agy||!models.length){
@@ -106,9 +148,14 @@ export class Quota {
       if(!models.length&&agy)cards.push(note("아직 유효한 모델군별 기록이 없습니다."));
     }
     const account=this.provider==="codex"&&fresh?.verified&&fresh.slot?" · "+fresh.slot+"번":"";
-    const source=groups.some(x=>x.pm)?"Provider Monitor":"기기 사용 기록";
+    const source=agy&&fresh?.source==="cli"?"AGY CLI":groups.some(x=>x.pm)?"Provider Monitor":"기기 사용 기록";
+    const at=fresh?.at??Math.max(0,...groups.map(x=>x.at||0));
+    const age=at?Math.max(0,Math.floor((now-at)/60000)):0;
+    const stamp=at?" · "+formatDate(at)+" 기준"+(age>0?" ("+age+"분 전)":""):"";
     return [line().child(pmMark(this.provider,23)).child(div().font_semibold().text_size(15).child(name+account))
       .child(div().flex_1())
+      .when(agy&&enabled,el=>el.child(button("quota-refresh-agy",this.busy?"조회 중":"새로고침",
+        (_,cx)=>{this.load(cx,true);cx.notify();},false,!this.busy)))
       .child(button("quota-all","전체 에이전트 사용량",()=>{
         const back=props()?.fromUsage;
         this.host.dismiss();
@@ -117,7 +164,8 @@ export class Quota {
       })),
       line().children(PM_PROVIDERS.map(([id,title])=>
         button("quota-provider-"+id,title,(_,cx)=>this.select(id,cx),this.provider===id).px(8))),
-      note(source+(fresh?.stale?" · 마지막 정상 기록":"")+(this.provider==="codex"&&fresh?.verified?" · 지정 계정 확인됨":"")),
+      note(source+stamp+(fresh?.stale||groups.some(x=>x.stale)?" · 마지막 정상 기록":"")+
+        (this.provider==="codex"&&fresh?.verified?" · 지정 계정 확인됨":"")),
       list("quota-details-"+this.provider).gap(5).children(cards)];
   }
 }

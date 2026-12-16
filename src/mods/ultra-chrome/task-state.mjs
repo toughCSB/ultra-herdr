@@ -8,6 +8,24 @@ const normalize=value=>{
 };
 const milliseconds=value=>value==null?null:Number(value)*1000;
 const states=new Set(['inProgress','completed','interrupted','failed']);
+// request_user_input_async keeps the turn running, so Codex reports working
+// while its question waits. A question stays open until a reply names it.
+function openQuestion(history,id,turnId){
+ try{
+  const items=history.prepare("SELECT item_type,item_id,item_json FROM thread_items WHERE thread_id=? AND turn_id=? AND item_type IN ('agentMessage','userMessage') ORDER BY rollout_ordinal").all(id,turnId);
+  const open=new Set();
+  for(const item of items){
+   if(item.item_type==='agentMessage'){
+    if(!item.item_json.includes('"questions"'))continue;
+    const m=JSON.parse(item.item_json);
+    if(m.delivery==='async'&&Array.isArray(m.questions)&&m.questions.length)open.add(m.id??item.item_id);
+   }else if(open.size&&item.item_json.includes('send_user_message_question_reply')){
+    for(const q of [...open])if(item.item_json.includes(q))open.delete(q);
+   }
+  }
+  return open.size>0;
+ }catch{return false;}
+}
 async function jsonlTask(file,id,cwd){
  const handle=await open(file,'r');
  try{
@@ -44,7 +62,9 @@ export async function readCodexTask(id,cwd,{codexHome=process.env.CODEX_HOME||pa
     const turn=history.prepare('SELECT turn_id,status,started_at,completed_at FROM thread_turns WHERE thread_id=? ORDER BY rollout_ordinal DESC LIMIT 1').get(id);
     if(!turn)return {turnId:null,status:'idle',startedAt:null,completedAt:null};
     if(!states.has(turn.status))return null;
-    return {turnId:turn.turn_id,status:turn.status,startedAt:milliseconds(turn.started_at),completedAt:milliseconds(turn.completed_at)};
+    const task={turnId:turn.turn_id,status:turn.status,startedAt:milliseconds(turn.started_at),completedAt:milliseconds(turn.completed_at)};
+    if(turn.status==='inProgress'&&openQuestion(history,id,turn.turn_id))task.question=true;
+    return task;
    }finally{history.close();}
   }
   return await jsonlTask(thread.rollout_path,id,cwd);

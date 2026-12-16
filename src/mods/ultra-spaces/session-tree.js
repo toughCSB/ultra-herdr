@@ -1,7 +1,8 @@
 import {div,svg} from "gpui-kit";
 import {h_flex} from "gpui-base";
-import {panes,spaces,run,openOverlay} from "herdr";
-import {chip,indicator,programIcon,stateName,glyph} from "./nova.js";
+import {panes,run,openOverlay} from "herdr";
+import {RANK,workPriority} from "./work-roster.js";
+import {chip,indicator,programIcon,stateName,glyph,activityCard,selectedEdge} from "./nova.js";
 
 export const CHILD_H=23;
 const KEY="ray.sessions.collapsed.v1";
@@ -18,7 +19,7 @@ export function saveFolded(set){
 
 // Match a placed terminal to a project through its tab, not its cwd, title,
 // or parent. Two machines can have the same local tab and terminal names.
-export function sessionsBySpace(projects,placed,terminals,agents,focus,hidden){
+export function sessionsBySpace(projects,placed,terminals,agents,focus,hidden,workTime){
   const live=new Map(terminals.filter(t=>t.state==="live").map(t=>[t.address,t]));
   const agentsById=new Map(agents.map(a=>[a.address,a]));
   const byTab=new Map(),result=new Map(),seen=new Set();
@@ -49,6 +50,8 @@ export function sessionsBySpace(projects,placed,terminals,agents,focus,hidden){
           name:hidden?"세션 "+(items.length+1):name,status:a?.status??"idle"});
       }
     }
+    items.sort((a,b)=>workPriority(RANK[b.status])-workPriority(RANK[a.status])||
+      (workTime?workTime.agent(b.terminal)-workTime.agent(a.terminal):0));
     if(items.length)result.set(s.id,items);
   }
   return result;
@@ -60,13 +63,14 @@ function valid(item){
 export function sessionRow(t,item,last,hidden){
   const {name,active,pane,terminal,status,provider,program}=item;
   const hint=[name,provider,hidden?null:terminal,stateName(status)].filter(Boolean).join(" · ");
-  const alert=status==="blocked";
+  const urgent=status==="blocked"||status==="working";
   const badge=hidden?provider:terminal.split("/").pop();
   const row=h_flex().id("session-"+pane).flex_1().min_w(0).h(CHILD_H-1).gap(4).px(4)
     .rounded(7).items_center().cursor_pointer().border_1()
-    .bg(alert?"#472333":active?t.selected:t.chrome)
-    .border_color(active?t.accent:alert?t.blocked:t.chrome)
-    .hover(e=>e.bg(alert?"#57233c":t.hover)).tooltip(hint).accessibility_label(hint)
+    .bg(active?t.selected:t.chrome).border_color(active?t.edge:t.chrome)
+    .when(urgent,el=>activityCard(el,t,status,active))
+    .when(active,el=>selectedEdge(el,t.edge))
+    .when(!urgent,el=>el.hover(e=>e.bg(active?t.selected:t.hover))).tooltip(hint).accessibility_label(hint)
     .on_click((_,cx)=>{cx.stop_propagation();if(valid(item))run("pane.focus",{pane});})
     .on_mouse_down("right",(_,cx)=>{
       cx.stop_propagation();
@@ -75,14 +79,14 @@ export function sessionRow(t,item,last,hidden){
     })
     .child(program?.icon?programIcon(t,program,provider,14):glyph("ui-terminal",t.muted,14))
     .child(div().flex_1().min_w(0).truncate().text_size(12.5)
-      .text_color(active||alert?t.foreground:t.muted).when(active,e=>e.font_semibold()).child(name))
+      .text_color(active||urgent?t.foreground:t.muted).when(active,e=>e.font_semibold()).child(name))
     .child(chip(badge,active?t.accent:t.muted,t.background,10).h(16).px(4))
     .child(status==="idle"?h_flex().size(14).items_center().justify_center().flex_none()
       .child(div().size(7).rounded_full().border_1().border_color(t.dim)):indicator(t,status,16));
   const mid=Math.floor(CHILD_H/2);
   const guide=div().relative().w(22).h(CHILD_H).flex_none()
     .child(div().absolute().left(12).top(0).h(last?mid+1:CHILD_H).w(1).bg(t.border))
-    .child(div().absolute().left(12).top(mid).w(9).h(1).bg(t.border));
+    .child(div().absolute().left(12).top(mid).w(9).h(active?2:1).bg(active?t.edge:t.border));
   return h_flex().h(CHILD_H).flex_none().items_center().child(guide).child(row);
 }
 
@@ -96,10 +100,4 @@ function control(t,id,icon,title,click){
 
 export function disclosure(t,id,open,toggle){
   return control(t,"fold-"+id,open?"chevron-down":"chevron-right",open?"세션 접기":"세션 펼치기",toggle);
-}
-export function addTab(t,s){
-  return control(t,"tab-add-"+s.id,"plus","이 프로젝트에 새 터미널 탭",()=>{
-    const now=spaces().find(x=>x.id===s.id&&x.machine===s.machine);
-    if(now)run("tab.new",{space:now.id,folder:now.folder??""});
-  });
 }

@@ -60,6 +60,16 @@ export function titleStrip(t,icon,title,count) {
 export const rayEnabled = root => currentTheme(root) === "ultra-ray";
 export const novaEnabled = root => ["ultra-nova","ultra-ray"].includes(currentTheme(root));
 
+// Ray's navigation palette stays local to the sidebar. The terminal and the
+// editor use the original theme, including their text selection colors.
+const RAY_SIDEBAR = Object.freeze({
+  chrome:"#142338", surface:"#203551", raised:"#2b4262", hover:"#314c70",
+  border:"#425e80", foreground:"#f6faff", muted:"#d0e1f7", dim:"#adc5e3",
+  selected:"#09589d", edge:"#78e6ff", accent:"#80dfff",
+  blocked:"#ff4242", working:"#ffe000", done:"#00f16a", alertText:"#ffadb0",
+});
+export const sidebarColors = (t,root) => rayEnabled(root) ? {...t,...RAY_SIDEBAR} : t;
+
 // Keep Herdr's saved project assignments. Pair light initials with dark ink.
 const marks = {ansi6:"#7addd2",ansi3:"#ffbc86",ansi4:"#92bbff",ansi5:"#bcacff",ansi2:"#92dcaa",ansi1:"#ff9dbb"};
 export function projectColor(colors, space) {
@@ -116,6 +126,18 @@ export function projectBadge(space,identity,fill,size=35){
 export function selectedEdge(el, color) {
   return el.relative().child(kit.div().absolute().left(0).top(5).bottom(5).w(3).rounded(2).bg(color));
 }
+// The tack sits on the avatar, never in the text column. Keep its keyline
+// separate from custom project colors and the active row's outline.
+export function pinnedIcon(icon,size,pinned,button=null) {
+  if(!pinned)return icon;
+  const badge=size>=22?15:13;
+  const mark=(button??h_flex()).absolute().top(size>=22?-3:-5).right(size>=22?-3:-5)
+    .size(badge).items_center().justify_center().rounded_full()
+    .border_1().border_color("#0c192c").bg("#83eaff")
+    .child(glyph("marker-pin","#07172d",badge-4));
+  return h_flex().relative().size(size).flex_none().items_center().justify_center()
+    .child(icon).child(mark);
+}
 export const MAP_KEY="ultra.ray.splits.v2";
 export function splitIndex(panes,views){
   const tabs=new Map();
@@ -166,17 +188,37 @@ export function splitShortcut(t,group,selected,key,w,h){
 const states = {working:"작업 중",blocked:"확인 필요",done:"완료",idle:"대기",unknown:"상태 미확인"};
 export const stateName = status => states[status] ?? states.unknown;
 export const CARD_ICON = 20;
-// Attention survives hover and focus. The project stripe still marks keyboard selection.
-export function attentionCard(el,t,selected) {
+export const RAY_STATUS_SIZE = 14;
+// Separate selection (blue) from urgency. The status glyph remains on the selected row.
+export function rayActivity(status) {
+  return status==="blocked"?{bg:"#4d1d2c",hover:"#602334",edge:"#ff4242",label:"#ffb7c3"}:
+    status==="working"?{bg:"#3b3017",hover:"#51401a",edge:"#ae8426",label:"#ffe078"}:null;
+}
+export function activityCard(el,t,status,selected) {
+  if(t.ultraTheme==="ray"){
+    const tone=rayActivity(status);
+    if(!tone)return el;
+    return el.border_1().border_color(selected?t.edge:tone.edge)
+      .bg(selected?t.selected:tone.bg).hover(s=>s.bg(selected?t.selected:tone.hover));
+  }
+  if(status!=="blocked")return el;
   return el.border_1().border_color(selected?"#ffd3de":t.blocked)
     .bg(selected?"#672642":"#471e34")
     .hover(s=>s.bg(selected?"#712d4c":"#57233c"));
 }
-export function attentionLabel() {
-  return kit.div().flex_none().font_semibold().text_size(11).text_color("#ffb5c6").child(states.blocked);
+export function attentionLabel(t) {
+  return kit.div().flex_none().font_semibold().text_size(11).text_color(t?.alertText??"#ffb5c6").child(states.blocked);
 }
 export function indicator(t, status, size=13) {
   const color = t[status] ?? t.dim;
+  if(t.ultraTheme==="ray"){
+    const ink="#061322";
+    const mark=h_flex().size(RAY_STATUS_SIZE).flex_none().items_center().justify_center().rounded_full();
+    if(status==="working")return mark.bg(color).child(glyph("spinner",ink,12).spin(900));
+    if(status==="done")return mark.bg(color).child(glyph("check",ink,12));
+    if(status==="blocked")return mark.bg(color).text_color(ink).font_bold().text_size(11).child("!");
+    return status==="idle"?mark:mark.child(kit.div().size(6).border_1().rounded_full().border_color(color));
+  }
   const box = h_flex().size(size).flex_none().items_center().justify_center().text_color(color);
   if (status === "idle") return box;
   if (status === "working") return box.child(kit.svg("mods/workspace-chrome/spinner.svg").size(size).text_color(color).spin(900));
@@ -230,6 +272,7 @@ const PROVIDERS = {
 const blockedText={brown:"#fff1e3",pink:"#fff0f3",blue:"#ffffff"};
 export function sidebarTheme(t,root) {
   const id=themeId(root);
+  if(id==="ray")t={...t,...RAY_SIDEBAR};
   const palette=STATES[id]??{native:true,separator:t.border,
     ...Object.fromEntries(Object.entries(STATE_ICONS).map(([key,icon])=>[key,[icon,t[key]??t.dim]]))};
   return {...t,ultraTheme:id,blockedText:blockedText[id]??t.foreground,palette};

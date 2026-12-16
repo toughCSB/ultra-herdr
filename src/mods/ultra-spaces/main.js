@@ -1,5 +1,5 @@
 import * as herdr from "herdr";
-import {projectFolder} from "./project-identity.js";
+import {projectFolder,PROJECT_PINS,pinId} from "./project-identity.js";
 import { DEVICE } from "./release.js";
 // Workspace spaces: stable colored avatars, worktrees under their checkout,
 // grouped by machine when more than one is known. After a space's name, the repo
@@ -9,9 +9,12 @@ import { DEVICE } from "./release.js";
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, agents, terminals, focused, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout } from "herdr";
-import { MAP_KEY, splitIndex, splitShortcut, projectBadge, rayEnabled, novaEnabled, indicator, initial, chip, titleStrip, glyph as novaIcon, projectColor, selectedEdge, stateName, sidebarTheme, providerAppearance, STATE_ICONS, CARD_ICON, attentionCard, attentionLabel } from './nova.js';
-import {CHILD_H,readFolded,saveFolded,sessionsBySpace,sessionRow,disclosure,addTab} from "./session-tree.js";
-import { workView, RANK, machineLabel, providerKey } from './work-roster.js';
+import { MAP_KEY, splitIndex, splitShortcut, projectBadge, rayEnabled, novaEnabled, indicator, initial, chip, titleStrip, glyph as novaIcon, projectColor, selectedEdge, stateName, sidebarTheme, providerAppearance, STATE_ICONS, CARD_ICON, activityCard, attentionLabel } from './nova.js';
+import {CHILD_H,readFolded,saveFolded,sessionsBySpace,sessionRow,disclosure} from "./session-tree.js";
+import {favorites,projectPins} from "./project-favorites.js";
+import {SIDEBAR_KEY} from "./sidebar-state.js";
+import {favoriteSection,projectIcon,favoriteManager} from "./favorites.js";
+import { workView, RANK, machineLabel, providerKey, recentWork, workPriority } from './work-roster.js';
 import { ATTENTION_KEY } from './attention-state.js';
 
 
@@ -36,7 +39,7 @@ function place(s, ps) {
 const NOVA_GAP = 3;
 const PROJECT_H=35;
 const MACHINE_COLORS={
-  MAC:["#c3bcff","#302e49"], SV:["#80e0e3","#163b43"], HOME:["#ffd292","#463422"]
+  MAC:["#ddd4ff","#403663"], SV:["#89fff0","#0c454b"], HOME:["#ffdb9a","#57391d"]
 };
 // The scroll placeholders and the visible card must include the same bottom gap.
 const rowHeight = ({tree,agents,git,nova}) => nova ? (agents||git?49:39)+NOVA_GAP : agents||git ? 46 : (tree?28:30);
@@ -80,6 +83,7 @@ export function tone(t, status) {
 
 export default class Spaces extends View {
   init(_props, cx) {
+    if (herdr.props?.()?.favorites) return;
     this.scroll = ScrollHandle.new();
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
     this.checked = {}; // where() -> when it was last looked at
@@ -103,12 +107,17 @@ export default class Spaces extends View {
     // `git status` walks the whole tree, on another machine a process there:
     // only when its answer could have changed (see `due`).
     cx.timer.every(250, (cx) => {
+      const visible = window()?.visible !== false;
       // Scrollbar drags and resize events can happen without a wheel event.
-      if (this.viewport && window()?.visible !== false) {
+      if (this.viewport && visible) {
         const next = this.viewportForRows();
         if (next.top !== this.viewport.top || next.height !== this.viewport.height) cx.notify();
       }
-      this.checkNew(cx);
+      const now = Date.now();
+      if (now - (this.lastCheckNew ?? 0) >= (visible ? 1000 : 3000)) {
+        this.lastCheckNew = now;
+        this.checkNew(cx);
+      }
     });
   }
 
@@ -168,8 +177,16 @@ export default class Spaces extends View {
 
   refreshMachines(cx) {
     cx.spawn(async cx => {
-      try { const r = await hc(["machine", "ls", "--json"]); if (r.code === 0) this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary); } catch {}
-      cx.notify();
+      try {
+        const r = await hc(["machine", "ls", "--json"]);
+        if (r.code === 0) {
+          const next = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary);
+          if (JSON.stringify(next) !== JSON.stringify(this.machines)) {
+            this.machines = next;
+            cx.notify();
+          }
+        }
+      } catch {}
     });
   }
 
@@ -274,6 +291,11 @@ export default class Spaces extends View {
     const list = sp.map((w, i) => ({ w, i, g: this.git[where(w, ps)] ?? null })).filter((r) => this.shown.has(r.w.id) && !this.archivedIds?.has(r.w.id));
     const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
     const nested = (r) => r.g?.linked && mains.has(r.g.repo);
+    const pinned = r => this.pinned?.has(pinId(r.w)) === true;
+    const time = r => this.workTime?.space(r.w.id) ?? 0;
+    const rank = r => RANK[this.activity(r.w)] ?? 0;
+    const compare = (a,b)=>workPriority(b.rank)-workPriority(a.rank)||
+      Number(b.pinned)-Number(a.pinned)||b.time-a.time||b.rank-a.rank;
     const out = [];
     const placed = new Set(); // repos whose worktrees are listed (under the first of its spaces)
     for (const r of list) {
@@ -281,8 +303,9 @@ export default class Spaces extends View {
       out.push({ ...r, tree: null });
       if (!r.g || r.g.linked || placed.has(r.g.repo)) continue;
       placed.add(r.g.repo);
-      const kids = list.filter((k) => nested(k) && k.g.repo === r.g.repo);
-      kids.forEach((k, n) => out.push({ ...k, tree: n === kids.length - 1 ? "└─" : "├─" }));
+      const kids = list.filter(k=>k.g?.linked&&k.g.repo===r.g.repo)
+        .map(k=>({row:k,pinned:pinned(k),time:time(k),rank:rank(k)})).sort(compare);
+      kids.forEach(({row},n)=>out.push({...row,tree:n===kids.length-1?"└─":"├─"}));
     }
     // Sort whole project/worktree clusters. Keep their original order on ties;
     // never change the core's persisted space order.
@@ -291,10 +314,13 @@ export default class Spaces extends View {
       if(!row.tree || !clusters.length) clusters.push([row]);
       else clusters.at(-1).push(row);
     }
-    clusters.sort((left,right)=>
-      Math.max(...right.map(row=>RANK[this.activity(row.w)] ?? 0))
-      -Math.max(...left.map(row=>RANK[this.activity(row.w)] ?? 0)));
-    return clusters.flat();
+    const ordered=clusters.map(rows=>({
+      rows, pinned:rows.some(pinned),
+      time:Math.max(...rows.map(time)),
+      rank:Math.max(...rows.map(rank)),
+    }));
+    ordered.sort(compare);
+    return ordered.flatMap(c=>c.rows);
   }
 
   // The rows, under a header per machine once one isn't this computer.
@@ -344,14 +370,15 @@ export default class Spaces extends View {
       return loading(null) && !rows.length ? [loadingRow(null)] : rows.flatMap(draw);
     }
     const machineStatus=m=>this.agentsByMachine.get(m)??[];
-    const score=(m)=>Math.max(0,...machineStatus(m).map(a=>RANK[a.status] ?? 0));
-    const machineNames=[null,...remote].sort((left,right)=>score(right)-score(left));
+    // Keep the device bands still as activity changes beneath them.
+    const machineNames=[null,...remote];
     publishOrder(machineNames.flatMap(m=>this.folded.has(m)?[]:rows.filter(r=>(r.w.machine??null)===m).map(r=>r.w.id)));
     return machineNames.flatMap((m) => {
       const mine = rows.filter((r) => (r.w.machine ?? null) === m);
       const machine = this.machines.find(k => k.name === m);
       const connected = this.connected(m);
       const active=machineStatus(m);
+      const top=collapsed?active.reduce((best,a)=>(RANK[a.status]??0)>(RANK[best]??0)?a.status:best,null):null;
       const counts={blocked:0,working:0,done:0};
       for(const a of active) if(a.status in counts) counts[a.status]++;
       const folded = this.folded.has(m);
@@ -373,9 +400,10 @@ export default class Spaces extends View {
           .when(!collapsed, el=>el.child(h_flex().gap(4).children([
             ['blocked','▲',t.blocked],['working','▶',t.working],['done','✔\uFE0E',t.done],
           ].filter(([status])=>counts[status]).map(([status,icon,color])=>
-            div().flex_none().text_size(10).text_color(color).child(`${icon}${counts[status]}`)))))
-          .when(collapsed && score(m)>0, el=>el.child(div().text_size(10).text_color(t[active.find(a=>RANK[a.status]===score(m))?.status] ?? t.dim)
-            .child(score(m)===4?'▲':score(m)===3?'▶':'✔\uFE0E')))
+            this.ray ? h_flex().items_center().flex_none().gap(2).child(indicator(t,status))
+              .child(div().text_size(11).text_color(color).child(String(counts[status]))) :
+              div().flex_none().text_size(10).text_color(color).child(`${icon}${counts[status]}`)))))
+          .when(top && top!=="idle", el=>el.child(indicator(t,top,13)))
           .child(div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim))
           .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none()));
       const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(8).gap(7).items_center().rounded(7)
@@ -419,7 +447,8 @@ export default class Spaces extends View {
     const [stateIcon, stateColor, stateBackground] = p[status] ?? p.unknown;
     const list = this.agentsBySpace.get(w.id)??[];
     const alert = this.nova && status==="blocked";
-    // The highest rank sorts the card, but a running sibling must not mask a new result.
+    const urgent=alert||this.ray&&status==="working";
+    // A running sibling must not mask a new result.
     const marks = this.nova && list.length>1
       ? ["blocked","working","done"].filter(key=>list.some(a=>a.status===key))
       : this.nova && status!=="idle" ? [status] : [];
@@ -432,6 +461,8 @@ export default class Spaces extends View {
     const identity=this.identities?.[w.id];
     const fill = this.nova ? identity?.color || projectColor(colors,w.id) : color.startsWith("#") ? color : (MARK[color] ?? t[color]);
     const children=this.sessions?.get(w.id)??[];
+    const pinned=this.pinned?.has(pinId(w));
+    const favorite=this.stars?.has(pinId(w));
     const opened=this.ray&&children.length>0&&!this.closedSessions.has(w.id);
     const height = this.ray?PROJECT_H:rowHeight({tree,agents:list.length,git:g,nova:this.nova});
     const card=v_flex()
@@ -439,16 +470,17 @@ export default class Spaces extends View {
       .id(`space-${w.id}`)
       .px(this.ray?4:8)
       .h(this.ray?height-2:this.nova ? height-NOVA_GAP : height)
-      .when(this.nova,el=>el.mb(this.ray?2:NOVA_GAP).border_1().border_color(on?fill:t.surface).bg(t.surface))
+      .when(this.nova,el=>el.mb(this.ray?2:NOVA_GAP).border_1().border_color(on?(t.edge??fill):t.surface).bg(t.surface))
       .flex_none()
       .justify_center()
       .rounded(8)
       .when(on && !alert, (el) => el.bg(t.selected))
-      .when(alert, el=>attentionCard(el,t,on))
-      .when(this.nova && on, el => selectedEdge(el, fill))
-      .when(this.nova, el => el.tooltip(machineName(w.machine)+" · "+w.name+(this.ray&&g?.branch?" · "+g.branch:"")+" · "+(marks.length?marks.map(stateName).join(" · "):stateName(status))))
+      .when(urgent, el=>activityCard(el,t,status,on))
+      .when(this.nova && on, el => selectedEdge(el, t.edge??fill))
+      .when(this.nova, el => el.tooltip(machineName(w.machine)+" · "+w.name+(this.ray&&g?.branch?" · "+g.branch:"")+" · "+(marks.length?marks.map(stateName).join(" · "):stateName(status))+
+        (pinned?" · 상단 고정됨":"")+(favorite?" · 즐겨찾기":"")+" · 우클릭으로 프로젝트 메뉴 열기"))
       .when(!on && Boolean(stateBackground), (el) => el.bg(stateBackground))
-      .when(!on && !alert, (el) => el.hover((s) => s.bg(t.hover)))
+      .when(!on && !urgent, (el) => el.hover((s) => s.bg(t.hover)))
       .when(this.pressed === i && this.over !== i, (el) => el.opacity(0.5))
       .when(this.pressed !== null && this.over === i && this.pressed !== i, (el) => el.child(
         div().absolute().left(0).right(0).h(2).bg(t.accent)
@@ -489,7 +521,7 @@ export default class Spaces extends View {
       const split=tab&&this.splits.get(tab.id);
       const body=h_flex().gap(this.ray?4:split||marks.length>1?5:9).items_center()
         .when(!!tree,e=>e.child(novaIcon("git-branch",t.dim,12)))
-        .child(this.ray ? projectBadge(w,identity,fill,26) : initial(w.name,fill,28))
+        .child(projectIcon(this.ray ? projectBadge(w,identity,fill,26) : initial(w.name,fill,28),this.ray?26:28,pinned,favorite))
         .child(this.ray?div().flex_1().min_w(0).font_semibold().truncate().text_size(13.5).text_color(t.foreground).child(w.name):
           v_flex().flex_1().min_w(0).gap(2)
             .child(div().font_semibold().truncate().text_size(13).text_color(t.foreground).child(w.name))
@@ -497,9 +529,8 @@ export default class Spaces extends View {
         .when(!!split,e=>e.child(splitShortcut(t,split,split.focused,"project-"+w.id,34,21)))
         .when(this.ray?!opened&&children.length>0:list.length>0,e=>e.child(chip(String(this.ray?children.length:list.length),on?fill:t.muted,t.solid_foreground)));
       for(const mark of marks) body.child(indicator(t,mark,CARD_ICON));
-      if(this.ray&&this.connected(w.machine)){
-        body.child(addTab(t,w));
-        if(children.length)body.child(disclosure(t,w.id,opened,cx=>{
+      if(this.ray&&children.length&&this.connected(w.machine)){
+        body.child(disclosure(t,w.id,opened,cx=>{
           if(opened)this.closedSessions.add(w.id);else this.closedSessions.delete(w.id);
           saveFolded(this.closedSessions);cx.notify();
         }));
@@ -509,8 +540,8 @@ export default class Spaces extends View {
     return card.child(
         v_flex().gap(2)
           .child(h_flex().gap(5).items_center()
-            .when(Boolean(tree), el => el.pl(15).child(svg("mods/workspace-chrome/branch.svg").size(12).text_color(secondary)))
-            .when(!tree, el => el.child(h_flex().size(17).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?")))
+            .when(Boolean(tree), el => el.pl(15))
+            .child(projectIcon(tree?svg("mods/workspace-chrome/branch.svg").size(12).text_color(secondary):initial(w.name,fill,17),17,pinned,favorite))
             .child(div().flex_none().text_size(10).font_bold().text_color(secondary).child(`[${machineName(w.machine)}]`))
             .child(div().flex_1().min_w(0).truncate().text_color(foreground).when(this.nova && on, el=>el.font_semibold()).child(w.name))
             .when(list.length > 0, el => el.child(div().flex_none().text_size(10).text_color(secondary).child(`${list.length} session${list.length === 1 ? "" : "s"}`)))
@@ -532,15 +563,19 @@ export default class Spaces extends View {
 
   compact({ w, i }, t) {
     if(this.masked)w={...w,name:"프로젝트 "+(i+1)};
+    const key=pinId(w),pinned=this.pinned?.has(key),favorite=this.stars?.has(key);
     if (this.nova) {
       const status = this.activity(w) ?? "unknown", fill = this.identities?.[w.id]?.color||projectColor(this.spaceColors,w.id);
+      const urgent=status==="blocked"||this.ray&&status==="working";
       return h_flex().id("space-"+w.id).h(32).flex_none().items_center().justify_center().rounded(6)
-        .when(status==="blocked", el=>attentionCard(el,t,w.active))
-        .when(status!=="blocked", el=>el.when(w.active,e=>e.bg(t.selected)).hover(e=>e.bg(w.active?t.selected:t.hover)))
-        .when(w.active,el=>selectedEdge(el,fill)).cursor_pointer()
+        .when(urgent, el=>activityCard(el,t,status,w.active))
+        .when(!urgent, el=>el.when(w.active,e=>e.bg(t.selected)).hover(e=>e.bg(w.active?t.selected:t.hover)))
+        .when(w.active,el=>selectedEdge(el,t.edge??fill)).cursor_pointer()
         .tooltip(machineName(w.machine)+" · "+w.name+" · "+stateName(status))
         .on_click(()=>run("space.select",{id:w.id}))
-        .child(this.ray?projectBadge(w,this.identities?.[w.id],fill,21):initial(w.name,fill,19)).child(indicator(t,status,15));
+        .on_mouse_down("right",()=>this.menu(w))
+        .child(projectIcon(this.ray?projectBadge(w,this.identities?.[w.id],fill,21):initial(w.name,fill,19),
+          this.ray?21:19,pinned,favorite)).child(indicator(t,status,15));
     }
     if (!t.palette) t=sidebarTheme(t,layout());
     const p = t.palette;
@@ -555,13 +590,16 @@ export default class Spaces extends View {
       .when(!w.active && Boolean(stateBackground), (el) => el.bg(stateBackground))
       .hover((s) => s.bg(w.active ? t.selected : t.hover))
       .on_click(() => run("space.select", { id: w.id }))
-      .child(div().text_color(w.active ? t.foreground : t.muted).child(String(i + 1)))
+      .on_mouse_down("right",()=>this.menu(w))
+      .child(projectIcon(div().text_color(w.active ? t.foreground : t.muted).child(String(i + 1)),17,pinned,favorite))
       .child(div().text_color(stateColor).child(stateIcon));
   }
 
   render(cx) {
     const root=layout();
     const t = sidebarTheme(theme(),root);
+    const props=herdr.props?.();
+    if(props?.favorites)return favoriteManager(t,props.overlay,machineName);
     const collapsed=narrow(root);
     this.nova = novaEnabled(root);
     this.ray=rayEnabled(root);
@@ -577,10 +615,15 @@ export default class Spaces extends View {
     const work=workView({spaces:sp,agents:agents(),terminals:all,panes:this.modelPanes,
       focus:current,archive,attention:shared(ATTENTION_KEY)});
     this.modelAgents=work.visible;
+    const sidebar=shared(SIDEBAR_KEY);
+    this.pinned=projectPins(sp,archive,sidebar,shared(PROJECT_PINS));
+    const saved=favorites(sp,archive,sidebar);
+    this.stars=new Set(saved.items);
+    this.workTime=recentWork(work.openSpaces,this.modelAgents,all);
     this.machineLayouts=machines();
     this.archivedIds=work.archived;
     this.sessions=this.ray&&!collapsed?sessionsBySpace(work.openSpaces.filter(s=>this.connected(s.machine)),
-      this.modelPanes,all,this.modelAgents,current,this.masked):null;
+      this.modelPanes,all,this.modelAgents,current,this.masked,this.workTime):null;
     const hasOpen=this.sessions&&[...this.sessions.keys()].some(id=>!this.closedSessions.has(id));
     this.agentsBySpace=new Map();
     this.agentsByMachine=new Map();
@@ -607,6 +650,7 @@ export default class Spaces extends View {
       changed = true;
     }
     this.spaceColors=kept;
+    const favoriteProjects=work.openSpaces.map((s,i)=>this.masked?{...s,name:"프로젝트 "+(i+1)}:s);
     const view=v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
       .child(h_flex().h(this.ray?25:31).pl(this.ray?10:16).pr(10).items_center().justify_between().text_size(11.5).text_color(t.dim)
         .when(!collapsed, el => el.child(this.nova ? titleStrip(t,"folder-plus","프로젝트",sp.filter(s=>!this.archivedIds.has(s.id)).length) : "Spaces"))
@@ -618,6 +662,7 @@ export default class Spaces extends View {
         })))
         .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
           .on_click(() => run("space.new", { machine: "" })).child(svg("mods/workspace-chrome/plus.svg").size(14))))
+      .child(favoriteSection(t,saved,favoriteProjects,machineName,s=>this.activity(s),m=>this.connected(m),collapsed,w=>this.menu(w)))
       .child(v_flex().flex_1().min_h(0).px(collapsed && this.nova ? 2 : this.ray?6:8).pb(14).overflow_y_scrollbar().mode("always")
         .when(!!this.scroll, el=>el.track_scroll(this.scroll).on_scroll_wheel((_,cx)=>{
           if(this.viewport)cx.notify();

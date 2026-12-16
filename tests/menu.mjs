@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
+import {linker} from "./helpers/linker.mjs";
 
 const spaceRows=[
   {id:"s1",name:"Alpha",folder:"/projects/alpha",machine:null,tabs:[{id:"tab1"}]},
@@ -15,10 +16,11 @@ const terminalRows=[
   {address:"sv/t2",parent:"sv/t0",labels:{}},
   {address:"sv/t0",parent:null,labels:{}}
 ];
-const commands=[],overlays=[];
+const commands=[],overlays=[],sharedState=new Map();
 let currentProps={tab:"pane",target:{pane:"p1",terminal:"t1"}};
 const herdr={
   checking:()=>true,
+  shared:key=>sharedState.get(key),setShared:(key,value)=>sharedState.set(key,value),
   spaces:()=>spaceRows,panes:()=>paneRows,terminals:()=>terminalRows,
   focused:()=>({space:"s2",tab:"tab2",pane:"p2",terminal:"sv/t2"}),
   props:()=>currentProps,run:(name,args)=>commands.push([name,args]),
@@ -33,8 +35,11 @@ const fake=(api)=>new vm.SyntheticModule(Object.keys(api),function(){
 },{context});
 const src=await readFile(new URL("../src/mods/ultra-tools/menu.js",import.meta.url),"utf8");
 const mod=new vm.SourceTextModule(src,{context});
-const identity=new vm.SourceTextModule(await readFile(new URL("../src/shared/project-identity.js",import.meta.url),"utf8"),{context});
-await mod.link(id=>id==="./project-identity.js"?identity:id==="herdr"?fake(herdr):id==="./ui.js"?fake(ui):fake({"div":noop,"svg":noop}));
+const link=linker(import.meta.dirname+"/../src/shared",context,{
+  herdr:fake(herdr),"./ui.js":fake(ui),"gpui-kit":fake({div:noop,svg:noop})
+});
+const identity=link("./project-identity.js");
+await mod.link(link);
 await mod.evaluate();
 const {menuTarget,menuItems,openCloseConfirmation,Menu}=mod.namespace;
 const target=menuTarget(currentProps);
@@ -88,6 +93,37 @@ assert.equal(spaceItems.find(x=>x.id==="folder").on,"sv");
 const projectMenu=new Menu(host);
 currentProps={tab:"space",target:{id:"s2"},relatedSpaceIds:["s2","s1","missing"]};
 projectMenu.start();
+const pin=spaceItems.find(x=>x.id==="pin-space");
+projectMenu.perform(pin,cx);
+assert.ok(projectMenu.rows().some(x=>x.id==="unpin-space"));
+const favoritesKey="ultra.project.favorites.v1";
+const localKey=JSON.stringify([null,"s1"]),remoteKey=JSON.stringify(["sv","s2"]);
+sharedState.set(favoritesKey,{items:[localKey],closed:true});
+const add=projectMenu.rows().find(x=>x.id==="favorite-space");
+assert.equal(add?.name,"즐겨찾기 추가");
+assert.ok(!tabItems.some(x=>x.id==="favorite-space"));
+projectMenu.perform(add,cx);
+projectMenu.perform(add,cx); // stale click must not duplicate or toggle off
+assert.deepEqual([...sharedState.get(favoritesKey).items],[localKey,remoteKey]);
+assert.equal(sharedState.get(favoritesKey).closed,false);
+const remove=projectMenu.rows().find(x=>x.id==="unfavorite-space");
+assert.equal(remove.name,"즐겨찾기 해제");
+assert.ok(projectMenu.rows().some(x=>x.id==="unpin-space"));
+projectMenu.perform(remove,cx);
+assert.deepEqual([...sharedState.get(favoritesKey).items],[localKey]);
+projectMenu.perform(projectMenu.rows().find(x=>x.id==="new-tab"),cx);
+assert.equal(commands.at(-1)[0],"tab.new");
+assert.equal(commands.at(-1)[1].space,"s2");
+assert.ok(menuItems({scope:"space",space:"s1"}).some(x=>x.id==="pin-space"));
+const unpin=projectMenu.rows().find(x=>x.id==="unpin-space");
+projectMenu.perform(unpin,cx);
+assert.ok(projectMenu.rows().some(x=>x.id==="pin-space"));
+spaceRows[1].machine="other";
+projectMenu.perform(add,cx);
+assert.deepEqual([...sharedState.get(favoritesKey).items],[localKey]);
+projectMenu.perform(pin,cx);
+assert.ok(projectMenu.rows().some(x=>x.id==="pin-space"));
+spaceRows[1].machine="sv";
 projectMenu.perform(spaceItems.find(x=>x.id==="archive-save"),cx);
 assert.equal(overlays.at(-1).props.mode,"actions");
 assert.equal(overlays.at(-1).props.spaceId,"s2");
@@ -118,7 +154,7 @@ assert.equal(commands.at(-1)[0],"pane.split");
 herdr.focused=original;
 spaceRows.pop();
 const iconSet=mod.namespace.menuIcons;
-for(const action of [...items,...tabItems,...spaceItems,...menuItems(menuTarget({tab:"space",target:{id:"s2"}}),"linked"),...menuItems({scope:"global"})]){
+for(const action of [...items,...tabItems,...spaceItems,remove,...menuItems(menuTarget({tab:"space",target:{id:"s2"}}),"linked"),...menuItems({scope:"global"})]){
   assert.ok(iconSet[action.id],"missing menu icon: "+action.id);
   const path=new URL("../src/mods/ultra-chrome/"+iconSet[action.id]+".svg",import.meta.url);
   assert.match(await readFile(path,"utf8"),/<svg/);

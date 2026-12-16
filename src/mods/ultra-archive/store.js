@@ -1,8 +1,9 @@
-import {launchFolder} from "./project-identity.js";
+import {launchFolder,PROJECT_PINS} from "./project-identity.js";
 import { DEVICE } from "./release.js";
 import {shared,setShared,spaces,agents,terminals,panes,focused,run,openOverlay,notify,exec,appHome,layout} from 'herdr';
 import {effectiveRecords} from './archive-state.js';
 import {ATTENTION_KEY} from './attention-state.js';
+import {FAVORITES_KEY,SIDEBAR_KEY,migrateLegacySidebar,normalizeSidebar,resolveSidebar} from './sidebar-state.js';
 import {workView,machineLabel,statusOf} from './work-roster.js';
 function currentWork(archive=shared('ultra.archive.v1'),focus=focused()){
   return workView({spaces:spaces(),agents:agents(),terminals:terminals(),panes:panes(),
@@ -205,19 +206,28 @@ export function startArchiveService(cx){
     }
     const now=Date.now();
     if(active&&now-active.started<watchdog)return;
-    if(now-lastAttempt<(s.pending.length?1500:10000))return;
+    const sidebarPending=normalizeSidebar(shared(SIDEBAR_KEY)).pending;
+    if(now-lastAttempt<((s.pending.length||sidebarPending.length)?1500:10000))return;
     lastAttempt=now;
     const attempt={started:now};active=attempt;
     const operations=[];
     for(const op of s.pending){if(operations.length>=12||JSON.stringify({operations:[...operations,op]}).length>24000)break;operations.push(op);}
-    s.sync.inflight=operations.map(o=>o.id);save(s);
+    const sidebarOperations=[];
+    for(const op of sidebarPending){if(sidebarOperations.length>=24||JSON.stringify({operations,sidebarOperations:[...sidebarOperations,op]}).length>24000)break;sidebarOperations.push(op);}
+    const nextInflight=operations.map(o=>o.id);
+    if(JSON.stringify(s.sync.inflight??[])!==JSON.stringify(nextInflight)){s.sync.inflight=nextInflight;save(s);}
     cx.spawn(async(cx)=>{
+      let changed=false;
       try{
-        const r=await exec('node',[appHome()+'/mods/ultra-archive/sync.mjs',JSON.stringify({operations})],{timeout});
+        const payload=sidebarOperations.length?{operations,sidebarOperations}:{operations};
+        const r=await exec('node',[appHome()+'/mods/ultra-archive/sync.mjs',JSON.stringify(payload)],{timeout});
         if(active!==attempt)return;
         if(r.code!==0)throw new Error((r.stderr||r.stdout||'동기화 실행 실패').slice(0,300));
         const result=JSON.parse(r.stdout),latest=state();
         if(!Array.isArray(result.machines)||!Array.isArray(result.acknowledged))throw new Error('동기화 응답 형식 오류');
+        const beforeArchive=JSON.stringify({...latest,sync:{ready:latest.sync.ready,errors:latest.sync.errors??[],lastSynced:0,inflight:latest.sync.inflight??[]}});
+        latest.machines={...latest.machines};
+        latest.records={...latest.records};
         for(const machine of result.machines){
           latest.machines[machineKey(machine.on)]={on:machine.on??null,coreId:machine.coreId,name:machine.name,connected:machine.connected===true,error:machine.error??null};
           if(machine.connected&&machine.records){
@@ -229,12 +239,43 @@ export function startArchiveService(cx){
         const completed=new Set([...result.acknowledged,...conflicts.map(c=>c.id)]);
         latest.pending=latest.pending.filter(p=>!completed.has(p.id));
         latest.conflicts=[...latest.conflicts.filter(c=>!conflicts.some(n=>n.id===c.id)),...conflicts];
-        latest.sync={ready:Object.values(latest.machines).some(m=>m.coreId),inflight:[],errors:result.errors??[],lastSynced:Date.now()};
-        save(latest);protectArchivedView();
+        const prevSynced=latest.sync.lastSynced??0;
+        latest.sync={ready:Object.values(latest.machines).some(m=>m.coreId),errors:result.errors??[],lastSynced:0,inflight:[]};
+        if(prevSynced===0||JSON.stringify(latest)!==beforeArchive){
+          latest.sync.lastSynced=Date.now();
+          save(latest);
+          changed=true;
+        }
+        if(result.sidebar&&Array.isArray(result.sidebar.machines)){
+          const prevSidebarRaw=shared(SIDEBAR_KEY);
+          let latestSidebar=normalizeSidebar(prevSidebarRaw);
+          for(const machine of result.sidebar.machines){
+            if(machine.connected&&machine.projects){
+              for(const [key,record] of Object.entries(latestSidebar.records))if(record.coreId===machine.coreId)delete latestSidebar.records[key];
+              for(const [id,record] of Object.entries(machine.projects))latestSidebar.records[machine.coreId+':'+id]={...record,coreId:machine.coreId,on:machine.on??null};
+            }
+          }
+          const sidebarAck=new Set(result.sidebar.acknowledged??[]);
+          latestSidebar.pending=latestSidebar.pending.filter(p=>!sidebarAck.has(p.id));
+          const liveSpaces=spaces();
+          const legacyFav=shared(FAVORITES_KEY),legacyPins=shared(PROJECT_PINS);
+          const migrated=migrateLegacySidebar(liveSpaces,latest,latestSidebar,legacyFav,legacyPins,Date.now(),token);
+          latestSidebar=migrated.sidebar;
+          if(JSON.stringify(prevSidebarRaw??null)!==JSON.stringify(latestSidebar)){setShared(SIDEBAR_KEY,latestSidebar);changed=true;}
+          const resolved=resolveSidebar(liveSpaces,latest,latestSidebar,legacyFav,legacyPins);
+          const nextFav={items:resolved.favorites,closed:legacyFav?.closed===true};
+          if(JSON.stringify(legacyFav??null)!==JSON.stringify(nextFav)){setShared(FAVORITES_KEY,nextFav);changed=true;}
+          const nextPins=[...resolved.pins];
+          if(JSON.stringify(Array.isArray(legacyPins)?legacyPins:[])!==JSON.stringify(nextPins)){setShared(PROJECT_PINS,nextPins);changed=true;}
+        }
+        protectArchivedView();
       }catch(error){
         if(active!==attempt)return;
-        const latest=state();latest.sync={...latest.sync,inflight:[],errors:[{message:String(error.message??error)}]};save(latest);
-      }finally{if(active===attempt){active=null;cx.notify();}}
+        const latest=state();
+        const nextErrors=[{message:String(error.message??error)}];
+        const sameError=JSON.stringify(latest.sync.inflight??[])==='[]'&&JSON.stringify(latest.sync.errors??[])===JSON.stringify(nextErrors);
+        if(!sameError){latest.sync={...latest.sync,inflight:[],errors:nextErrors};save(latest);changed=true;}
+      }finally{if(active===attempt){active=null;if(changed)cx.notify();}}
     });
   };
   tick(cx);

@@ -1,9 +1,41 @@
 import {resolveArchive} from "./archive-state.js";
-import {attentionAgents,observeAttention} from "./attention-state.js";
+import {attentionAgents,observeAttention,taskProof} from "./attention-state.js";
 
 export const RANK = Object.freeze({blocked:4, working:3, done:2, idle:1, unknown:0});
+// Only requests for input and live work override pins and recent activity.
+export const workPriority = rank => rank>=RANK.working ? rank : 0;
 export function statusOf(rows) {
   return rows.reduce((best,a)=>(RANK[a.status]??0)>(RANK[best]??0)?a.status:best,null);
+}
+
+// Use event time, never render, hover or focus time. A single tab can contain
+// several agents, so a tab-wide timestamp is only safe for a lone pane.
+export function recentWork(projects, agents, terminals) {
+  const live = new Map(terminals.map(t => [t.address, t]));
+  const tabs = new Map(), machine = new Map(), bySpace = new Map(), byAgent = new Map();
+  for (const s of projects) {
+    machine.set(s.id, s.machine ?? "");
+    for (const tab of s.tabs ?? []) if (tab.panes === 1) tabs.set(tab.id, tab);
+  }
+  const time = n => Number.isFinite(n) && n > 0 ? n : 0;
+  for (const a of agents) {
+    const t = live.get(a.address), tab = tabs.get(a.tab);
+    const task = providerKey(a) === "codex" ? taskProof(t) : null;
+    const last = time(a.since) || time(t?.status_ms) || time(tab?.changed_at);
+    const active = a.status === "working" || a.status === "blocked";
+    const turn = Math.max(time(task?.startedAt), time(task?.completedAt));
+    const at = active ? Math.max(last, turn, time(tab?.working_since)) : turn || last;
+    byAgent.set(a.address, at);
+    bySpace.set(a.space, Math.max(at, bySpace.get(a.space) ?? 0));
+  }
+  return {
+    agent: address => byAgent.get(address) ?? 0,
+    space: id => bySpace.get(id) ?? 0,
+    deviceOrder(left, right) {
+      const a=machine.get(left) ?? "", b=machine.get(right) ?? "";
+      return a < b ? -1 : a > b ? 1 : 0;
+    },
+  };
 }
 
 // Labels are presentation only. Never rewrite a machine address or Core app ID.

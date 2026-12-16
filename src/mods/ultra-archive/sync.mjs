@@ -1,6 +1,7 @@
 import {splitViews} from './splits.mjs';
 import {spawn} from 'node:child_process';
 import {syncArchive} from './backend.mjs';
+import {syncSidebar} from './sidebar.mjs';
 import {syncTodos} from './todos.mjs';
 
 class Rpc {
@@ -60,7 +61,23 @@ const rpc = new Rpc();
 const lifetime = setTimeout(() => {rpc.close();}, 19_000);
 try {
   const request = JSON.parse(process.argv[2] ?? '{}');
-  const result = request.splitViews ? await splitViews(request.splitViews,rpc) : request.todo ? await syncTodos(request.todo, rpc) : await syncArchive(request, rpc);
+  let result;
+  if (request.splitViews) result = await splitViews(request.splitViews, rpc);
+  else if (request.todo) result = await syncTodos(request.todo, rpc);
+  else {
+    const archive = await syncArchive(request, rpc);
+    const known = archive.machines.map(({on, coreId, name}) => ({on, coreId, name}));
+    let sidebar;
+    try {
+      sidebar = await syncSidebar({
+        operations: Array.isArray(request.sidebarOperations) ? request.sidebarOperations : [],
+        docName: request.sidebarDocName,
+      }, rpc, known);
+    } catch (error) {
+      sidebar = {machines: [], acknowledged: [], errors: [{on: null, message: String(error?.message ?? error)}]};
+    }
+    result = {...archive, sidebar};
+  }
   process.stdout.write(JSON.stringify(result));
 } catch (error) {
   process.stdout.write(JSON.stringify({machines:[], acknowledged:[], conflicts:[],

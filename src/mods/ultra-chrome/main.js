@@ -1,4 +1,4 @@
-import { currentTheme, novaEnabled } from "./nova.js";
+import { currentTheme, novaEnabled, sidebarColors } from "./nova.js";
 import { PM_KEY, usageSummary as formatUsageSummary } from "./quota-policy.js";
 import { chooseTheme } from "./theme-choice.js";
 import { SettingsInspector } from "./inspector.js";
@@ -61,7 +61,7 @@ export default class WorkspaceChrome extends View {
       if (this.services) syncTerminalColors(this.services, cx);
     }
     if (props()?.sidebarViews) return this.sidebarViews();
-    const root=layout(), t=theme(), collapsed=narrow(root);
+    const root=layout(), t=sidebarColors(theme(),root), collapsed=narrow(root);
     if (props()?.footer) return renderFooter(this, root, t, collapsed);
     const ray=currentTheme(root)==="ultra-ray",mac=window()?.platform==="macos";
     const width=find(root,"sidebar")?.size?.px??305;

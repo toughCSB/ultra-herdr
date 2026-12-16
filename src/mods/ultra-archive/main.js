@@ -1,6 +1,6 @@
 import * as herdr from "herdr";
 import {machineLabel as formatMachine} from "./work-roster.js";
-import {novaEnabled, dialogBody, glyph, chip, emblem, actionStyle, selectedEdge} from "./nova.js";
+import {novaEnabled, dialogBody, glyph, chip, emblem, actionStyle, selectedEdge, sidebarColors} from "./nova.js";
 import { DEVICE } from "./release.js";
 // Ultra-herdr archive: a view of running projects, never a terminal lifecycle action.
 import { View, div } from "gpui-kit";
@@ -365,10 +365,10 @@ export default class UltraArchive extends View {
   }
 
   footer() {
-    const t = theme();
+    const state = layout();
+    const t = sidebarColors(theme(),state);
     const stats = archiveStats();
     const s = syncStatus();
-    const state = layout();
     const sidebar = state?.children?.find((node) => node.id === "sidebar");
     const narrow = (sidebar?.size?.px ?? 350) < 160;
     return h_flex().id("archive-footer").size_full().px(narrow ? 2 : 8).gap(8).items_center().bg(t.chrome).border_t(1).border_color(t.border)

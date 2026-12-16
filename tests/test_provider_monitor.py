@@ -1,4 +1,6 @@
 import datetime as dt
+import base64
+import os
 import hashlib
 import importlib.util
 import json
@@ -58,6 +60,49 @@ class FilteredAccount(unittest.TestCase):
         for a,b,off in [(value,"selected@example.invalid\x1f999",False),
                         ("x"+value,"x"+value,False),(value,value,True)]:
             self.assertNotIn("codex",self.windows(a,b,off))
+
+    def test_windows_default_requires_the_selected_live_login_and_fresh_direct_poll(self):
+        auth=self.home/".codex/auth.json"
+        auth.parent.mkdir()
+        base=self.home/"codenotch"
+        base.mkdir()
+        cfg=base/"config.json"
+        cfg.write_text(json.dumps(dict(managed_accounts=[])))
+        def read(email="selected@example.invalid",workspace="correct",delay=90,note="Pro · via Codex",status="ok"):
+            claims={"email":email,"https://api.openai.com/auth":{"chatgpt_account_id":workspace}}
+            encoded=base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=")
+            auth.write_text(json.dumps(dict(tokens=dict(id_token="header."+encoded+".sig",account_id="correct"))))
+            os.utime(auth,(1700000000,1700000000))
+            record=dict(status=status,fetched_at=1700000000000+delay*1000,note=note,
+                        windows=[dict(id="primary",label="Weekly limit",used=.31,resets_at=1700600000000)])
+            (base/"codex.json").write_text(json.dumps(record))
+            scope={}
+            value=pm.snapshot(self.home,"win32",self.home,scope=scope).get("codex")
+            if not value:self.assertNotIn("workspace",scope)
+            return value
+        value=read()
+        self.assertTrue(value["verified"])
+        self.assertNotIn("slot",value)
+        self.assertNotIn("correct",json.dumps(value))
+        self.assertNotIn("@",json.dumps(value))
+        self.assertEqual(value["windows"][0]["used"],.31)
+        for args in [dict(email="other@example.invalid"),dict(workspace="other"),dict(delay=-1),
+                     dict(delay=2),dict(note="from rollout"),dict(status="backoff")]:
+            with self.subTest(**args):self.assertIsNone(read(**args))
+        cfg.write_text(json.dumps(dict(managed_accounts=[dict(provider="codex",disconnected=True)])))
+        self.assertIsNone(read())
+        cfg.write_text("{}")
+        self.assertIsNone(read())
+
+    def test_agy_group_metadata_and_zero_count_on_both_platforms(self):
+        for apple in (True,False):
+            group={"id":"argon-weekly","group":"Argon","groupDetail" if apple else "group_detail":"Argon",
+                   "remaining" if apple else "count":0}
+            result=pm.entry({"windows":[group,dict(group,disabled=True)]},apple,agy=True)
+            self.assertEqual(len(result["windows"]),1)
+            row=result["windows"][0]
+            self.assertEqual((row["count"],row["detail"]),(0,"Argon"))
+            self.assertNotIn("used",row)
 
     def test_dashboard_workspace_is_matched_with_same_identity(self):
         value="selected@example.invalid\x1fteam-id"

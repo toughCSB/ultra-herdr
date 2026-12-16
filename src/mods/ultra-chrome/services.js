@@ -14,6 +14,7 @@ export function startServices(cx) {
       if (!addresses.length) return;
       const attempt = { started: Date.now() }; active = attempt;
       cx.spawn(async (cx) => {
+        let changed = false;
         try {
           const r = await exec('node', [appHome() + '/mods/ultra-chrome/recovery.mjs', JSON.stringify({ addresses })], { timeout: 25000 });
           if (active !== attempt) return;
@@ -23,11 +24,18 @@ export function startServices(cx) {
           const previous = shared('ultra.recovery.status');
           if (JSON.stringify(previous) !== JSON.stringify(value)) {
             setShared('ultra.recovery.status', value);
+            changed = true;
             if (value.errors.length) notify({ title: '대화 복구 확인 필요', body: value.errors.map(e => `${e.address ?? ''}: ${e.message}`).join('\n'), level: 'warning' });
           }
         } catch (error) {
-          if (active === attempt) setShared('ultra.recovery.status', { events: [], errors: [{ message: String(error.message ?? error) }] });
-        } finally { if (active === attempt) { active = null; cx.notify(); } }
+          if (active === attempt) {
+            const next = { events: [], errors: [{ message: String(error.message ?? error) }] };
+            if (JSON.stringify(shared('ultra.recovery.status')) !== JSON.stringify(next)) {
+              setShared('ultra.recovery.status', next);
+              changed = true;
+            }
+          }
+        } finally { if (active === attempt) { active = null; if (changed) cx.notify(); } }
       });
     };
     cx.timer.every(15000, tick);
@@ -62,8 +70,10 @@ export function syncTerminalColors(state, cx, refresh = false, name = currentThe
       } finally {
         state.colorsBusy = false;
         const last = shared("ultra.colors.last");
-        if (Object.keys(receipt).some(key => last?.[key] !== receipt[key])) setShared("ultra.colors.last", receipt);
-        cx.notify();
+        if (Object.keys(receipt).some(key => last?.[key] !== receipt[key])) {
+          setShared("ultra.colors.last", receipt);
+          cx.notify();
+        }
       }
     });
   }

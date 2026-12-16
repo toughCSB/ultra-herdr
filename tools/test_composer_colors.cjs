@@ -51,6 +51,18 @@ test('Wrapped Korean draft preserves the rightmost cell and cursor',async()=>{
  for(let y=2;y<=3;y++)assert.equal(v.buffer.active.getLine(y).translateToString(true),t.buffer.active.getLine(y).translateToString(true));
  assert.deepEqual([v.buffer.active.cursorX,v.buffer.active.cursorY],[t.buffer.active.cursorX,t.buffer.active.cursorY]);t.dispose();v.dispose();
 });
+test('Overlay uses DEC synchronized output and guards wide characters at shrunken column boundary',async()=>{
+ const t=new Terminal({cols:20,rows:10,allowProposedApi:true});
+ await write(t,'\x1b[3;1H\x1b[48;2;243;239;239m› '+'가'.repeat(9)+'\x1b[0m\x1b[5;1HSTATUS\x1b[3;10H');
+ let raw='';
+ const c=new ComposerColors({getProfile:()=>brown});
+ // Paint with narrower cols=19 where the 9th Hangul cell (cols 18..19) would overflow
+ assert.equal(await c.paint(t,s=>{raw+=s;},{row:4},19,10),true);
+ assert.ok(raw.startsWith('\x1b[?2026h\x1b7'),'must start with synchronized output + save cursor');
+ assert.ok(raw.endsWith('\x1b[0m\x1b8\x1b[?2026l'),'must end with restore cursor + synchronized output off');
+ assert.equal((raw.match(/가/g)??[]).length,8);
+ t.dispose();
+});
 test('Remote viewer palette survives native heartbeat, and expires after disconnect',async()=>{
  const fs=require('node:fs/promises'),homeDir=await fs.mkdtemp(path.join(os.tmpdir(),'ultra-colors-'));
  try{

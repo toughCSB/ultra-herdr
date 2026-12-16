@@ -1,4 +1,4 @@
-# Ultra-herdr Desktop 3.0.2 사용 가이드
+# Ultra-herdr Desktop 3.5.1 사용 가이드
 
 [English](GUIDE.en.md) · [한국어 README](../README.md) · [English README](../README.en.md)
 

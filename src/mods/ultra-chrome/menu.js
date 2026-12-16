@@ -1,5 +1,5 @@
 import { DEVICE } from "./release.js";
-import { currentTheme, novaEnabled, chip, glyph } from "./nova.js";
+import { currentTheme, novaEnabled, chip, glyph, sidebarColors } from "./nova.js";
 import { find, narrow } from "./brand.js";
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
@@ -90,7 +90,7 @@ export function showTool(tool, recent) {
 }
 
 export function sidebarViews(view) {
-    const root=layout(), t=theme(), width=find(root,"sidebar")?.size?.px??305;
+    const root=layout(), t=sidebarColors(theme(),root), width=find(root,"sidebar")?.size?.px??305;
     const collapsed=narrow(root);
     const actions=collapsed?[["work","도구","ui-layout-grid","foreground"]]:sections;
     const bright=!novaEnabled(root),ray=currentTheme(root)==="ultra-ray";

@@ -8,7 +8,7 @@ const source = await readFile(path, "utf8");
 const calls = [];
 const mocks = {
   "./release.js": {DEVICE:"Mac"},
-  "./nova.js": {currentTheme:()=>"",novaEnabled:()=>false,chip:()=>{},glyph:()=>{}},
+  "./nova.js": {currentTheme:()=>"",novaEnabled:()=>false,chip:()=>{},glyph:()=>{},sidebarColors:t=>t},
   "./brand.js": {find:()=>null,narrow:()=>false},
   "gpui-kit": {div:()=>{}},
   "gpui-base": {h_flex:()=>{},v_flex:()=>{}},

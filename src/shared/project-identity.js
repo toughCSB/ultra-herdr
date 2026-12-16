@@ -1,3 +1,8 @@
+// Stable across renames, including two checkouts with the same display name.
+export const PROJECT_PINS = "ultra.project.pins.v1";
+export const pinId = space => JSON.stringify([space.machine ?? null, space.id]);
+export const pinnedProjects = saved => new Set(Array.isArray(saved) ? saved : []);
+
 // Preserve POSIX spelling and case. Windows drive and UNC paths use one
 // spelling for ordinary and extended (\\?\) forms.
 export function canonicalProjectFolder(path){

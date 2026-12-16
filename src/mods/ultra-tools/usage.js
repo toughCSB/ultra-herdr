@@ -64,7 +64,7 @@ export class Usage {
     const value=pmValue(id,data,now);
     const slot=id==="codex"&&data?.verified&&data.slot?"  "+data.slot+"번":"";
     const hint=!active?"조회 꺼짐":!value?"한도 확인 불가":value.period+(value.used?" 사용":" 남음");
-    const source=!value?"—":value.pm?"Provider Monitor":"로컬 기록";
+    const source=!value?"—":value.pm?"Provider Monitor":data?.source==="cli"?"AGY CLI":"로컬 기록";
     return v_flex().id("usage-card-"+id).flex_1().min_w(0).h(111).rounded(10).p(10).gap(6)
       .bg(t.surface).border_1().border_color(t.border).cursor_pointer()
       .hover(e=>e.bg(t.raised).border_color(t.accent)).tooltip(name+slot+" · 상세 한도")

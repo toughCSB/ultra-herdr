@@ -4,7 +4,7 @@
 // Ultra-herdr Nova: presentation only. Based on Herdr Power Tools 2905ddac.
 // See docs/licenses/power-tools-NOTICE.txt and power-tools-LICENSE.txt.
 import {launchFolder} from "./project-identity.js";
-import {novaWorkspace, rayEnabled, projectColor} from "./ultra-nova.js";
+import {novaWorkspace, rayEnabled, projectColor, rayActivity} from "./ultra-nova.js";
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
 // names: appHome, readTextFile, focused, nextCommand and notify serve the Editor button and the key commands.
@@ -503,15 +503,16 @@ export default class Tabs extends View {
       // names: a tab's number and a bare program's name stay; the rest is made up.
       const name = hidden ? alias.label(label(c, lead), program?.name) : label(c, lead);
       const programSheet = c.active && sheetColor;
-      const ink = c.active ? sheetInk ?? t.foreground : t.muted;
+      const activity=ray&&!c.active&&rayActivity(c.status);
+      const ink = c.active ? sheetInk ?? t.foreground : activity?.label??t.muted;
       const squeeze = c.active && narrowTab;
       const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(9).items_center().flex_none().text_size(12.5)
         .when(c.active, el => el.bg(sheetColor ?? t.background).font_medium()
           .when(Number.isFinite(tabWidth), tab => tab.max_w(Math.max(0, tabWidth - (compact ? 0 : 18))).tooltip(name)))
-        .when(nova, el => el.h(30).rounded(8).bg(c.active?t.selected:t.surface)
-          .border_1().border_color(c.active?tint:t.border)
+        .when(nova, el => el.h(30).rounded(8).bg(c.active?t.selected:activity?.bg??t.surface)
+          .border_1().border_color(c.active?tint:activity?.edge??t.border)
           .when(c.active, e=>e.font_semibold()))
-        .when(!programSheet && !(nova && c.active), el => el.hover(s => s.bg(t.hover)))
+        .when(!programSheet && !(nova && c.active), el => el.hover(s => s.bg(activity?.hover??t.hover)))
         // names: a dragged tab that isn't the sheet's keeps a slab under it, so it reads as held.
         .when(!c.active && dragged === c.id, el => el.bg(t.selected))
         .text_color(ink)

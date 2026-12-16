@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {readFile} from 'node:fs/promises';
+import {linker} from './helpers/linker.mjs';
 const home=process.env.SPACES_HOME;
 if(!home)throw new Error('SPACES_HOME must point to the built spaces mod');
 async function setup(device){
@@ -23,13 +23,8 @@ async function setup(device){
  const cache=new Map(Object.entries(modules).map(([name,exports])=>[name,new vm.SyntheticModule(Object.keys(exports),function(){
   for(const [key,value] of Object.entries(exports))this.setExport(key,value);
  },{context})]));
- async function link(name){
-  if(!cache.has(name)){
-   const mod=new vm.SourceTextModule(await readFile(home+'/'+name.slice(2),'utf8'),{context});cache.set(name,mod);await mod.link(link);
-  }
-  return cache.get(name);
- }
- const mod=new vm.SourceTextModule(await readFile(home+'/main.js','utf8'),{context});await mod.link(link);await mod.evaluate();
+ const link=linker(home,context,Object.fromEntries(cache));
+ const mod=link('./main.js');await mod.link(link);await mod.evaluate();
  const view=new mod.namespace.default();
  Object.assign(view,{machines:[{name:'sv',state:'connected'},{name:'mac',state:'connected'}],machineLayouts:[],
   modelSpaces:[],shown:new Set(),folded:new Set(),agentsByMachine:new Map(),ordered:()=>[],connected:()=>true});

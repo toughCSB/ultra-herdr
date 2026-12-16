@@ -167,6 +167,11 @@ export function attentionAgents(agents,terminals,state,archive,focus){
   return agents.map(agent=>{
     const terminal=byAddress.get(agent.address),raw=word(terminal);
     const status=raw==='error'?'blocked':raw;
+    // An async Codex question waits for the person while the turn keeps working.
+    if(status==='working'&&codex(agent,terminal)){
+      const p=taskProof(terminal);
+      if(p?.status==='inProgress'&&p.question===true)return {...agent,status:'blocked'};
+    }
     if(status==='blocked'||status==='working')return {...agent,status};
     if(agent.status==='blocked'||agent.status==='working')return agent;
     const record=terminal&&state?.schema===1?previousRecord(state.records,identity(terminal,archive,state)):null;

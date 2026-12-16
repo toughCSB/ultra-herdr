@@ -9,9 +9,10 @@ import * as herdr from "herdr";
 import { readFooter } from "./hud.js";
 import {nextAlerts,deliver} from "./alerts.js";
 import { Maps } from "./splits.js";
-import { MAP_KEY, splitIndex, splitShortcut, rayEnabled, novaEnabled, titleStrip, chip, meter, indicator, selectedEdge, projectColor, programIcon, stateName, sidebarTheme, providerAppearance, STATE_ICONS, CARD_ICON, attentionCard, attentionLabel } from "./nova.js";
-import { RANK, machineLabel, providerKey } from './work-roster.js';
+import { MAP_KEY, splitIndex, splitShortcut, rayEnabled, novaEnabled, titleStrip, chip, meter, indicator, selectedEdge, projectColor, programIcon, pinnedIcon, stateName, sidebarTheme, providerAppearance, STATE_ICONS, CARD_ICON, activityCard, rayActivity, attentionLabel } from "./nova.js";
+import { RANK, machineLabel, providerKey, recentWork, workPriority } from './work-roster.js';
 import { AttentionService } from './attention.js';
+import { AgentPinService } from './pins.js';
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -118,7 +119,8 @@ export default class Agents extends View {
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
     this.pins = JSON.parse(localStorage.getItem("pins") ?? "[]");
-    if (!herdr.checking?.()) cx.timer.every(30000, (cx) => cx.notify());
+    this.pinService = new AgentPinService();
+    if (!herdr.checking?.()) cx.timer.every(30000, (cx) => { if (window()?.visible !== false) cx.notify(); });
   }
 
   // Virtual lists disallow per-row pin, fold and hover handlers. Keep the
@@ -181,14 +183,10 @@ export default class Agents extends View {
     localStorage.setItem("pins", JSON.stringify(pins));
   }
 
-  // Drops pins of agents that ended. Only for machines the list has heard from:
-  // right after a start, or while a machine connects, its agents aren't listed yet.
-  prunePins(all) {
-    const machine = (addr) => (addr.includes("/") ? addr.split("/")[0] : "");
-    const heard = new Set(all.map((k) => machine(k.address)));
-    const live = new Set(all.filter((k) => k.state === "live").map((k) => k.address));
-    const kept = this.pins.filter((p) => !heard.has(machine(p)) || live.has(p));
-    if (kept.length !== this.pins.length) this.setPins(kept);
+  // Syncs agent pins with Core labels and drops pins of agents that ended.
+  prunePins(cx, all) {
+    const kept = this.pinService ? this.pinService.sync(cx, all, this.pins) : this.pins;
+    if (JSON.stringify(kept) !== JSON.stringify(this.pins)) this.setPins(kept);
   }
 
   since(a) {
@@ -236,7 +234,7 @@ export default class Agents extends View {
     const st = kidStatus(k, this.listed);
     const pic = icon(k.program, 14, t.foreground);
     const on = k.address === shown;
-    const alert=this.nova && st==="blocked";
+    const urgent=(this.nova && st==="blocked") || (t.ultraTheme==="ray" && st==="working");
     return h_flex()
       .id(`sub-${k.address}`)
       .pl(this.nova ? 25 : 39)
@@ -248,10 +246,10 @@ export default class Agents extends View {
       .items_center()
       .text_size(12.5)
       .when(!on && Boolean(stateBackground(t, st)), (el) => el.bg(stateBackground(t, st)))
-      .when(on && !alert, (el) => el.bg(t.selected))
-      .when(alert,el=>attentionCard(el,t,on))
-      .when(this.nova && on, el=>selectedEdge(el,t.accent))
-      .when(!alert,el=>el.hover(s=>s.bg(on ? t.selected : t.hover)))
+      .when(on && !urgent, (el) => el.bg(t.selected))
+      .when(urgent,el=>activityCard(el,t,st,on))
+      .when(this.nova && on, el=>selectedEdge(el,t.edge??t.accent))
+      .when(!urgent,el=>el.hover(s=>s.bg(on ? t.selected : t.hover)))
       .on_click(() => this.showSubTerminal(k.address))
       .children(s.lines.map(l => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
         .when(Boolean(l), el => el.border_l(1.5).border_color(this.nova ? t.dim : t.input))
@@ -339,23 +337,34 @@ export default class Agents extends View {
       urgency.set(a.address, branch.reduce((rank, s) => Math.max(rank, RANK[kidStatus(s.t, this.listed)] ?? 0), this.rank(a)));
     }
     const rankOf = (a) => urgency.get(a.address);
-    if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x));
-    this.prunePins(all);
-    const pinned = this.pins.map((p) => list.find((a) => a.address === p)).filter(Boolean);
-    let rest = list.filter((a) => !this.pins.includes(a.address));
-    if (!byPriority) {
-      // Keep each real space together, then order spaces and their sessions by
-      // their most urgent agent. Stable ties retain the app's existing order.
-      const groups = new Map();
-      for (const a of rest) {
-        if (!groups.has(a.space)) groups.set(a.space, []);
-        groups.get(a.space).push(a);
+    const time = recentWork(projects, list, all);
+    const newest = (a,b) => time.agent(b.address)-time.agent(a.address);
+    this.prunePins(cx, all);
+    const pinOrder=new Map(this.pins.map((p,i)=>[p,i]));
+    const pinIndex=a=>pinOrder.get(a.address)??pinOrder.size;
+    const priority=a=>workPriority(rankOf(a));
+    const pinSection=a=>byPriority&&!priority(a)&&pinOrder.has(a.address);
+    if (byPriority) {
+      // A live pinned session belongs in its status section, never twice.
+      list=[...list].sort((a,b)=>{
+        const urgent=priority(b)-priority(a);
+        if(urgent)return urgent;
+        if(pinSection(a)||pinSection(b))return pinIndex(a)-pinIndex(b);
+        return rankOf(b)-rankOf(a)||time.deviceOrder(a.space,b.space)||pinIndex(a)-pinIndex(b)||newest(a,b);
+      });
+    } else {
+      const projectsById=new Map();
+      for(const a of list){
+        if(!projectsById.has(a.space))projectsById.set(a.space,[]);
+        projectsById.get(a.space).push(a);
       }
-      rest = [...groups.values()]
-        .sort((left, right) => Math.max(...right.map(rankOf)) - Math.max(...left.map(rankOf)))
-        .flatMap((members) => [...members].sort((left, right) => rankOf(right) - rankOf(left)));
+      const compare=(a,b)=>priority(b)-priority(a)||pinIndex(a)-pinIndex(b)||newest(a,b)||rankOf(b)-rankOf(a);
+      list=[...projectsById.values()]
+        .map(members=>members.sort(compare))
+        .sort(([a],[b])=>time.deviceOrder(a.space,b.space)||priority(b)-priority(a)||
+          pinIndex(a)-pinIndex(b)||time.space(b.space)-time.space(a.space)||rankOf(b)-rankOf(a))
+        .flat();
     }
-    list = [...pinned, ...rest];
     setAgentOrder(list.map((a) => a.address));
 
     const draw = this.rowWindow(cx, list.length + [...branches.values()].reduce((n, subs) => n + subs.length, 0));
@@ -432,7 +441,9 @@ export default class Agents extends View {
 
     const row = (a, i, subs = []) => {
       const on = a.address === shown;
+      const isPinned = this.pins.includes(a.address);
       const alert=nova && a.status==="blocked";
+      const urgent=alert||ray&&a.status==="working";
       const custom=identities?.[a.space];
       const mark=custom?.agents?.[a.address+"@"+created?.get(a.address)];
       const tint = nova ? mark||custom?.color||projectColor(colors,a.space) : null;
@@ -440,11 +451,11 @@ export default class Agents extends View {
         agentInfo(reports.get(a.address)), stateName(a.status)].filter(Boolean).join(" · ") : "";
       if (nova && collapsed) {
         return h_flex().id("ag-"+a.address).h(SMALL_ROW).flex_none().items_center().justify_center().gap(2)
-          .when(alert,el=>attentionCard(el,t,on))
-          .when(!alert,el=>el.when(on,e=>e.bg(t.selected)).hover(e=>e.bg(on?t.selected:t.hover)))
-          .when(on,el=>selectedEdge(el,tint))
+          .when(urgent,el=>activityCard(el,t,a.status,on))
+          .when(!urgent,el=>el.when(on,e=>e.bg(t.selected)).hover(e=>e.bg(on?t.selected:t.hover)))
+          .when(on,el=>selectedEdge(el,t.edge??tint))
           .cursor_pointer().tooltip(summary).on_click(()=>run("pane.focus",{pane:a.pane}))
-          .child(programIcon(t,a.program,a.app)).child(indicator(t,a.status,15));
+          .child(pinnedIcon(programIcon(t,a.program,a.app),16,isPinned)).child(indicator(t,a.status,15));
       }
       if (collapsed) {
         return h_flex()
@@ -462,29 +473,32 @@ export default class Agents extends View {
           .child(h_flex().w(20).flex_none().items_center().justify_center().child(this.status(t, a, true)));
       }
       const agentProvider = provider(a, t);
-      const pic = icon(a.program, 16, agentProvider.color);
+      const pic = icon(a.program, 16, agentProvider.color) ?? (nova ? programIcon(t,a.program,a.app) : null);
       const more = detail.get(a.address);
       const machine = machineOf(a.address);
-      const when = this.since(a);
+      const when = time.agent(a.address) || this.since(a);
       const idle = a.status === "idle" && !a.focused;
-      const isPinned = this.pins.includes(a.address);
       const pinkBlocked = t.ultraTheme === "pink" && a.status === "blocked" && !a.focused;
-      const pin = this.hovered === a.address && div()
+      const togglePin=(_e,cx)=>{
+        cx.stop_propagation();
+        const next = this.pinService
+          ? this.pinService.toggle(cx, a.address, all, this.pins)
+          : (isPinned ? this.pins.filter((p) => p !== a.address) : [...this.pins, a.address]);
+        this.setPins(next);
+        // The row moves away from under the pointer, and no hover-out comes.
+        this.hovered = null;
+        cx.notify();
+      };
+      const hint=isPinned?"에이전트 고정 해제":"에이전트 고정";
+      const attached=Boolean(pic) && isPinned;
+      const badge=attached?h_flex().id("unpin-"+a.address).cursor_pointer()
+        .tooltip(hint).accessibility_label(hint).on_click(togglePin):null;
+      const pin = !attached && this.hovered === a.address && div()
         .id(`pin-${a.address}`)
-        .flex_none()
-        .p(2)
-        .rounded(4)
-        .text_color(t.dim)
-        .cursor_pointer()
+        .flex_none().p(2).rounded(4).text_color(t.dim).cursor_pointer()
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .tooltip(isPinned ? "Unpin" : "Pin to the top")
-        .on_click((_e, cx) => {
-          cx.stop_propagation();
-          this.setPins(isPinned ? this.pins.filter((p) => p !== a.address) : [...this.pins, a.address]);
-          // The row moves away from under the pointer, and no hover-out comes.
-          this.hovered = null;
-          cx.notify();
-        })
+        .tooltip(hint).accessibility_label(hint)
+        .on_click(togglePin)
         .child(svg(`mods/workspace-chrome/${isPinned ? "pin-off" : "pin"}.svg`).size(13));
       // Under a space header the space goes without saying; an automatic tab number says nothing.
       // Without a space header above (priority, pinned) the row names its space.
@@ -501,18 +515,18 @@ export default class Agents extends View {
           openOverlay({mod:"ultra-tools",kind:"popup",width:322,height:492,props:{tool:"menu",tab:"pane",target:{pane:a.pane,terminal:a.address}}});})
         .px(8)
         .h(nova ? rowHeight-NOVA_GAP : rowHeight)
-        .when(nova,el=>el.mb(NOVA_GAP).bg(t.surface).border_1().border_color(on?tint:t.surface))
+        .when(nova,el=>el.mb(NOVA_GAP).bg(t.surface).border_1().border_color(on?(t.edge??tint):t.surface))
         .flex_none()
         .rounded(8)
         .items_center()
         .gap(6)
         .when(!a.focused && Boolean(stateBackground(t, a.status)), (el) => el.bg(stateBackground(t, a.status)))
-        .when(nova ? on && !alert : a.focused, el => el.bg(t.selected))
-        .when(alert,el=>attentionCard(el,t,on))
-        .when(nova && on, el => selectedEdge(el,tint))
+        .when(nova ? on && !urgent : a.focused, el => el.bg(t.selected))
+        .when(urgent,el=>activityCard(el,t,a.status,on))
+        .when(nova && on, el => selectedEdge(el,t.edge??tint))
         .when(nova, el => el.tooltip(summary))
         .cursor_pointer()
-        .when(!alert,el=>el.hover(s=>s.bg((nova ? on : a.focused) ? t.selected : t.hover)))
+        .when(!urgent,el=>el.hover(s=>s.bg((nova ? on : a.focused) ? t.selected : t.hover)))
         .on_hover((on, cx) => {
           if (on === (this.hovered === a.address)) return;
           this.hovered = on ? a.address : null;
@@ -524,7 +538,7 @@ export default class Agents extends View {
             cx.stop_propagation();
             this.folded.has(a.address) ? this.folded.delete(a.address) : this.folded.add(a.address);
             cx.notify();
-          })).child(pic)));
+          })).child(pinnedIcon(pic,16,attached,badge))));
       const split=splitTabs?.get(a.tab);
       const map=split?splitShortcut(t,split,a.address,"agent-"+a.address,41,26):null;
       if (nova) return base
@@ -532,7 +546,7 @@ export default class Agents extends View {
         .child(v_flex().flex_1().min_w(0)
           .child(div().truncate().font_semibold().text_color(t.foreground).child(heading || agentProvider.name))
           .child(h_flex().items_center().gap(6)
-            .when(alert,e=>e.child(attentionLabel()))
+            .when(alert,e=>e.child(attentionLabel(t)))
             .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.muted).child(info))
             .when(measured,e=>e.child(div().text_size(10).font_semibold().text_color(pct>=85?t.working:t.solid).child(Math.round(pct)+"%"))))
           .when(measured,e=>e.child(meter(t,pct,pct>=85?t.working:t.solid,3))))
@@ -557,27 +571,31 @@ export default class Agents extends View {
 
     // Groups in list order: spaces (grouped) or priority sections. Agents of a
     // space are next to each other in agents(), so neighbours make a group.
-    const groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }] : [];
-    for (const a of rest) {
+    const groups = [];
+    for (const a of list) {
       const r = rankOf(a) ?? RANK.unknown;
-      const id = byPriority ? `sec-${r}` : `sp-${a.space}`;
+      const id = pinSection(a)?"pinned":byPriority ? `sec-${r}` : `sp-${a.space}`;
       if (groups.at(-1)?.id === id) groups.at(-1).members.push(a);
+      else if(id==="pinned")groups.push({id,label:"Pinned",status:null,members:[a]});
       else groups.push({ id, label: byPriority ? SECTION[r] : `[${machineOf(a.address)}] · ${a.space_name || ""}`, status: byPriority ? SECTION_STATUS[r] : null, members: [a] });
     }
 
     // A group's header; it folds the group. Folded, it says how many and the most urgent state.
     const header = (g) => {
       const open = !this.folded.has(g.id);
-      const top = g.members.reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m] ?? 0) ? a.status : m), null);
+      const top = SECTION_STATUS[Math.max(...g.members.map(rankOf))];
+      const tint=ray&&rayActivity(g.status??top);
+      const ink=tint?.label??(g.status==="blocked"&&t.alertText?t.alertText:t[g.status]??t.dim);
       return h_flex()
         .id(g.id)
         .px(8)
-        .pt(5)
+        .pt(ray?0:5)
         .h(SMALL_ROW)
         .flex_none()
         .gap(6)
         .border_b(1)
         .border_color(t.border)
+        .when(!!tint,el=>el.rounded(5).bg(tint.bg).border_color(tint.edge))
         .items_center()
         .text_size(11)
         .font_medium()
@@ -587,9 +605,10 @@ export default class Agents extends View {
           open ? this.folded.add(g.id) : this.folded.delete(g.id);
           cx.notify();
         })
-        .child(div().truncate().text_color(t[g.status] ?? t.dim)
+        .when(!!tint,el=>el.child(div().w(3).h(12).rounded(2).bg(t[top])))
+        .child(div().truncate().text_color(ink).when(!!tint,el=>el.font_semibold())
           .child(nova && byPriority ? ({"Needs you":"확인 필요",Working:"작업 중",Done:"완료",Idle:"대기",Unknown:"기타",Pinned:"고정"})[g.label]??g.label : g.label))
-        .child(div().text_color(t.dim).child(String(g.members.length)))
+        .child(div().text_color(tint?ink:t.dim).child(String(g.members.length)))
         .child(div().flex_1())
         .when(!open, (el) => el
           .when(!byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top }, true)))

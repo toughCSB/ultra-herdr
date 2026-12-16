@@ -54,6 +54,8 @@ SHARED_TARGETS = {
     for helper in SHARED
 }
 SHARED_TARGETS.update({
+    'project-favorites.js': ('mods/ultra-spaces/project-favorites.js','mods/ultra-tools/project-favorites.js'),
+    'sidebar-state.js': ('mods/ultra-spaces/sidebar-state.js','mods/ultra-tools/sidebar-state.js','mods/ultra-archive/sidebar-state.js'),
     'quota-policy.js': ('mods/ultra-chrome/quota-policy.js','mods/ultra-tools/quota-policy.js'),
     'quota-ui.js': ('mods/ultra-tools/quota-ui.js',),
 })

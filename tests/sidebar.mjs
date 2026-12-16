@@ -32,6 +32,7 @@ function element(icon){
     if(key==='id')return id=>{nodeId=id;nodes.set(id,data);ids.push(id);return el;};
     if(['h','mb','size','text_color','spin','border_color','text_size','w'].includes(key))return value=>{data[key]=value;return el;};
     if(key==='on_click')return fn=>{data.click=fn;return el;};
+    if(key==='on_mouse_down')return (button,fn)=>{if(button==="right")data.menu=fn;return el;};
     if(key==='hover')return fn=>{data.hover=fn;return el;};
     if(key==='bg')return color=>{data.bg=color;if(nodeId && color==='#2b3d5b') selected.push(nodeId);return el;};
     if(key==='child')return child=>{data.parts.push(child);if(typeof child==='string')labels.push(child);return el;};
@@ -41,13 +42,13 @@ function element(icon){
 }
 const snapshot=(key,value)=>{reads[key]=(reads[key]??0)+1; return structuredClone(value);};
 const noop=()=>{},events=[];
-let offset=0, height=280;
+let offset=0, height=280, overlay, props={};
 const scroll={offset:()=>({y:offset}),viewport_size:()=>({height})};
 const herdr={spaces:()=>snapshot('spaces',spaces),terminals:()=>snapshot('terminals',terminals),
   agents:()=>snapshot('agents',agents),panes:()=>snapshot('panes',panes),focused:()=>snapshot('focused',focus),
   shared:key=>snapshot(key,state[key]),setShared:(key,v)=>state[key]=v,checking:()=>false,
-  layout:()=>snapshot('layout',{id:'sidebar',size:{px:width},theme:themeChoice}),theme:()=>theme,window:()=>({}),props:()=>({}),machines:()=>[],
-  setAgentOrder:noop,run:(cmd,args)=>events.push([cmd,args]),openOverlay:noop,closeOverlay:noop,exec:noop,hc:noop,watchFolder:noop,settings:()=>({})};
+  layout:()=>snapshot('layout',{id:'sidebar',size:{px:width},theme:themeChoice}),theme:()=>theme,window:()=>({}),props:()=>props,machines:()=>[],
+  setAgentOrder:noop,run:(cmd,args)=>events.push([cmd,args]),openOverlay:spec=>{overlay=spec;},closeOverlay:noop,exec:noop,hc:noop,watchFolder:noop,settings:()=>({})};
 const modules={'gpui-kit':{View:class{},div:element,svg:element,image:element},
   'gpui-base':{v_flex:element,h_flex:element,InputState:{},Input:{new:element},ScrollHandle:{new:()=>scroll}},herdr};
 async function load(name){
@@ -292,7 +293,8 @@ draw("expanded tree",branch);
 assert.equal(nodes.get("space-s0").h,33);
 const session=nodes.get("session-p0");
 assert.equal(session.h,22);
-assert.equal(nodes.get("tab-add-s0").size,19);
+assert.ok(!nodes.has("tab-add-s0")&&!nodes.has("star-s0"));
+assert.equal(nodes.get("fold-s0").size,19);
 assert.ok(session?.click,"live terminal appears under project");
 const tap={stop_propagation(){},notify(){}};
 session.click({},tap);
@@ -305,10 +307,7 @@ assert.equal(events.length,n,"no command after terminal replacement");
 nodes.get("fold-s0").click({},tap);
 draw("folded tree",branch);
 assert(!nodes.has("session-p0"));
-nodes.get("tab-add-s0").click({},tap);
-assert.equal(events.at(-1)[0],"tab.new");
-assert.equal(events.at(-1)[1].space,"s0");
-assert.equal(events.at(-1)[1].folder,spaces[0].folder);
+assert.ok(!nodes.has("tab-add-s0")&&!nodes.has("star-s0"));
 assert(!nodes.has("session-p2"));
 draw("ray agents",view);
 assert.ok(ids.includes("split-index"),"opening the map must not depend on a visible agent row");
@@ -348,4 +347,197 @@ visible=true;poll(refresh);await pending;
 assert.equal(ticks,2);
 diagrams.update([],[],refresh);
 assert.deepEqual(Object.keys(state["ultra.ray.splits.v2"]),[]);
+// A remote alert must not move the entire machine. Focus and collapsed tabs
+// never change recency, and row actions still target the original pane.
+spaces.length=agents.length=panes.length=terminals.length=0;
+state['names.hidden']=false;
+height=1700;offset=0;width=305;
+for(const [id,machine,ages] of [["A",null,[10,80]],["B",null,[40]],["C","sv",[110]],["D","sv",[140,120]]]){
+  const s={id,name:id,active:id==="A",folder:"/"+id,machine,tabs:[]};
+  spaces.push(s);
+  for(const [i,since] of ages.entries()){
+    const tab=id+i,pane="pane-"+tab,address=(machine?"sv/":"")+"t"+tab;
+    const program={name:"Codex",key:"codex",agent:true};
+    s.tabs.push({id:tab,name:"Session "+tab,panes:1,changed_at:999});
+    panes.push({pane,tab,terminal:address,program});
+    terminals.push({address,state:"live",created_ms:10,pid:20,status:"idle"});
+    agents.push({address,pane,tab,space:id,space_name:id,program,status:"idle",since});
+  }
+}
+focus={terminal:"tA0",pane:"pane-A0",space:"A"};
+Object.assign(branch,{shown:new Set(spaces.map(s=>s.id)),closedSessions:new Set(),folded:new Set()});
+draw('per-machine recent work',branch);
+assert.deepEqual([...branch.visibleOrder],["A","B","D","C"]);
+assert.deepEqual([...branch.sessions.get("A")].map(i=>i.terminal),["tA1","tA0"]);
+const activeSession=nodes.get("session-pane-A0");
+assert.equal(activeSession.bg,"#09589d");
+assert.ok(hasStripe(activeSession));
+assert.notEqual(nodes.get("session-pane-A1").bg,activeSession.bg);
+assert.equal(nodes.get("space-A").border_color,activeSession.border_color);
+nodes.get("session-pane-A1").click({},tap);
+assert.equal(events.at(-1)[1].pane,"pane-A1");
+for(const sort of ["priority","grouped"]){
+  state["agents.sort"]=sort;
+  draw("device order "+sort,view);
+  assert.deepEqual(Array.from(state['ultra.agentdeck.sidebar.v1'].rows,r=>r.address),
+    sort==="priority"?["tA1","tB0","tA0","sv/tD0","sv/tD1","sv/tC0"]:["tA1","tA0","tB0","sv/tD0","sv/tD1","sv/tC0"]);
+}
+terminals[3].status="blocked";
+agents[3].since=1; // Even an old request must beat newer idle sessions.
+branch.closedSessions.add("C");
+draw("active device stays first",branch);
+assert.deepEqual([...branch.visibleOrder],["A","B","C","D"]);
+function findPart(node,predicate){
+  if(predicate(node))return node;
+  for(const child of node.parts){
+    if(!child?.data)continue;
+    const match=findPart(child.data,predicate);
+    if(match)return match;
+  }
+}
+const statusMark=(id,color)=>assert.ok(findPart(nodes.get(id),item=>item.size===14&&item.bg===color),id+" "+color);
+statusMark("space-C","#ff4242");
+branch.closedSessions.delete("C");
+terminals[2].status="working";
+draw("session colors",branch);
+assert.deepEqual([...branch.visibleOrder],["B","A","C","D"]);
+const workingFill=nodes.get("space-B").bg,blockedFill=nodes.get("space-C").bg;
+assert.equal(new Set([workingFill,blockedFill,nodes.get("space-A").bg,nodes.get("space-D").bg]).size,4);
+assert.equal(nodes.get("session-pane-B0").bg,workingFill);
+assert.equal(nodes.get("session-pane-C0").bg,blockedFill);
+statusMark("session-pane-C0","#ff4242");
+statusMark("session-pane-B0","#ffe000");
+statusMark("space-B","#ffe000");
+draw("agent colors",view);
+assert.deepEqual(Array.from(state['ultra.agentdeck.sidebar.v1'].rows,r=>r.address),
+  ["tB0","tA1","tA0","sv/tC0","sv/tD0","sv/tD1"]);
+assert.equal(nodes.get("ag-tB0").bg,workingFill);
+assert.equal(nodes.get("ag-sv/tC0").bg,blockedFill);
+assert.equal(nodes.get("sp-B").bg,workingFill);
+assert.equal(nodes.get("sp-C").bg,blockedFill);
+statusMark("ag-sv/tC0","#ff4242");
+statusMark("ag-tB0","#ffe000");
+view.pins=["tA1","tB0"];
+state["agents.sort"]="priority";
+draw("urgent groups above inactive pins",view);
+assert.ok(ids.indexOf("sec-4")<ids.indexOf("sec-3")&&ids.indexOf("sec-3")<ids.indexOf("pinned"));
+assert.equal(nodes.get("sec-4").bg,blockedFill);
+assert.equal(nodes.get("sec-3").bg,workingFill);
+assert.equal(ids.filter(id=>id==="ag-tB0").length,1);
+assert.equal(nodes.get("sec-1").bg,undefined);
+view.pins=[];
+state["agents.sort"]="grouped";
+terminals[0].status="blocked";
+terminals[1].status="working";
+draw("blocked before busy in the same project",branch);
+assert.deepEqual([...branch.visibleOrder],["A","B","C","D"]);
+assert.deepEqual([...branch.sessions.get("A")].map(i=>i.terminal),["tA0","tA1"]);
+assert.equal(nodes.get("session-pane-A0").bg,activeSession.bg);
+assert.equal(nodes.get("session-pane-A1").bg,workingFill);
+statusMark("session-pane-A0","#ff4242");
+terminals[0].status="working";
+terminals[1].status="idle";
+draw("busy before a more recent idle sibling",branch);
+assert.deepEqual([...branch.sessions.get("A")].map(i=>i.terminal),["tA0","tA1"]);
+assert.equal(nodes.get("session-pane-A0").bg,activeSession.bg);
+terminals[0].status="idle";
+const task=agents[2].app;
+agents[2].app="claude-code";
+draw("running before completion",view);
+terminals[2].status="idle";
+draw("new result",view);
+statusMark("ag-tB0","#00f16a");
+draw("completed project and session",branch);
+statusMark("space-B","#00f16a");
+statusMark("session-pane-B0","#00f16a");
+agents[2].app=task;
+state["ultra.project.pins.v1"]=[JSON.stringify(["sv","D"]),JSON.stringify([null,"B"])];
+draw("pinned projects",branch);
+assert.deepEqual([...branch.visibleOrder],["B","A","C","D"]);
+const hasPin=id=>findPart(nodes.get(id),item=>item.icon?.endsWith("marker-pin.svg"));
+assert.ok(hasPin("space-B"));
+assert.ok(!hasPin("space-A"));
+const stars="ultra.project.favorites.v1",remote=JSON.stringify(["sv","C"]),local=JSON.stringify([null,"A"]);
+const initialEvents=events.length;
+const click=id=>nodes.get(id).click({},tap);
+assert.ok(!ids.some(id=>id.startsWith("star-")||id.startsWith("tab-add-")));
+click("favorites-manage");
+props=overlay.props;
+const manager=await load("spaces");
+manager.init(props,cx);
+draw("add from favorites manager",manager);
+click("favorite-edit-"+remote);
+click("favorite-edit-"+local);
+props={};
+draw("cross-device favorites",branch);
+const hasStar=id=>findPart(nodes.get(id),item=>item.icon?.endsWith("/favorite-on.svg"));
+assert.ok(hasStar("space-A")&&hasStar("space-C")&&!hasStar("space-B"));
+assert.ok(nodes.has("machine-add-local")&&nodes.has("machine-add-sv")&&nodes.has("space-new"));
+assert.equal(events.length,initialEvents);
+assert.deepEqual([...state[stars].items],[remote,local]);
+assert.deepEqual([...branch.visibleOrder],["B","A","C","D"]);
+assert.ok(ids.indexOf("project-favorites")<ids.indexOf("machine-local"));
+assert.ok(ids.indexOf("favorite-go-C")<ids.indexOf("favorite-go-A"));
+statusMark("favorite-go-C","#ff4242");
+nodes.get("favorite-go-C").menu({},tap);
+assert.equal(overlay.props.target.id,"C");
+assert.equal(overlay.props.tab,"space");
+click("favorite-go-C");
+assert.equal(events.at(-1)[0],"space.select");
+assert.equal(events.at(-1)[1].id,"C");
+click("favorites-toggle");
+draw("favorites folded",branch);
+assert.ok(!ids.includes("favorite-go-C"));
+click("favorites-toggle");
+click("favorites-manage");
+assert.equal(overlay.mod,"ultra-spaces");
+props=overlay.props;
+draw("manage favorites",manager);
+click("favorite-up-"+local);
+assert.deepEqual([...state[stars].items],[local,remote]);
+draw("reordered",manager);
+click("favorite-edit-"+remote);
+assert.deepEqual([...state[stars].items],[local]);
+props={};
+draw("removed favorite",branch);
+assert.ok(!ids.includes("favorite-go-C")&&ids.includes("space-C"));
+assert.ok(!hasStar("space-C"));
+assert.deepEqual(state["ultra.project.pins.v1"],[JSON.stringify(["sv","D"]),JSON.stringify([null,"B"])]);
+state["names.hidden"]=true;
+draw("private favorites",branch);
+assert.ok(!labels.includes("A"));
+state["names.hidden"]=false;
+const staleShortcut=nodes.get("favorite-go-A").click;
+archive.records["core:A"]={coreId:"core",spaceId:"A",name:"A",folder:"/A",archived:{value:true,at:1}};
+draw("archived favorite",branch);
+assert.ok(!ids.includes("favorite-go-A"));
+const beforeStale=events.length;
+staleShortcut({},tap);
+assert.equal(events.length,beforeStale);
+delete archive.records["core:A"];
+draw("restored favorite",branch);
+assert.ok(ids.includes("favorite-go-A"));
+view.hovered="tB0";
+draw("favorites only in projects",view);
+assert.ok(!ids.some(id=>id.includes("favorite")||id.startsWith("star-")));
+click("pin-tB0");
+draw("agent pin",view);
+assert.ok(hasPin("ag-tB0"));
+click("unpin-tB0");
+assert.ok(!view.pins.includes("tB0"));
+assert.deepEqual([...state[stars].items],[local]);
+state["ultra.project.pins.v1"]=[];
+terminals[2].labels={"ultra.codex-task":JSON.stringify({v:1,session:"verified",created:10,rootPid:20,agentPid:20,
+  status:"completed",completedAt:200,startedAt:190})};
+draw("verified completion above older idle",branch);
+assert.deepEqual([...branch.visibleOrder],["B","A","C","D"]);
+terminals[2].pid=21;
+draw("obsolete task after replacement",branch);
+assert.deepEqual([...branch.visibleOrder],["A","B","C","D"]);
+width=44;
+state["ultra.project.pins.v1"]=[local];
+draw("compact and connected",branch);
+assert.ok(hasPin("space-A")&&hasStar("space-A"));
+assert.deepEqual([...branch.visibleOrder],["A","B","C","D"]);
+assert.deepEqual(errors,[]);
 console.log('SIDEBAR_SNAPSHOTS_OK');
