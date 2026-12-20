@@ -84,6 +84,20 @@ const EDITOR_GAP = 4;
 // click draws nothing new; and how a dragged tab and the place it would land look.
 const DRAG_FROM = 4;
 const DRAG_DIM = 0.4;
+const STATUS_RANK = { blocked: 4, working: 3, done: 2, idle: 1 };
+
+function effectiveTabStatus(tab, allPanes, deckByAddress) {
+  if (!deckByAddress?.size) return tab.status;
+  let best = null, matched = false;
+  for (const p of allPanes) {
+    if (p.tab !== tab.id) continue;
+    const has = Boolean(p.terminal && deckByAddress.has(p.terminal));
+    if (has) matched = true;
+    const st = has ? deckByAddress.get(p.terminal) : p.status;
+    if ((STATUS_RANK[st] ?? 0) > (STATUS_RANK[best] ?? 0)) best = st;
+  }
+  return matched ? (best ?? tab.status) : tab.status;
+}
 
 export default class Tabs extends View {
   init(_props, cx) {
@@ -386,6 +400,9 @@ export default class Tabs extends View {
   renderMenu(t) {
     const close = () => closeOverlay(props().overlay);
     const allPanes = panes();
+    const nova = novaWorkspace(layout());
+    const deckRows = nova ? shared("ultra.agentdeck.sidebar.v1")?.rows : null;
+    const deckByAddress = deckRows ? new Map(deckRows.map(r => [r.address, r.status])) : null;
     const hidden = shared("names.hidden") === true; // names:
     const tabs = (spaces().find(s => s.active)?.tabs ?? []).filter(tab => this.menu.ids.includes(tab.id));
     const pick = tab => { close(); run("tab.select", { id: tab.id }); };
@@ -407,13 +424,14 @@ export default class Tabs extends View {
         const program = lead?.program;
         // names: the same made-up name as the tab in the row.
         const name = hidden ? alias.label(label(tab, lead), program?.name) : label(tab, lead);
+        const status = effectiveTabStatus(tab, allPanes, deckByAddress);
         return h_flex().id(`hidden-tab-${tab.id}`).h(31).px(8).gap(9).rounded(7).items_center().flex_none()
           .text_color(t.foreground).when(i === this.menu.at, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
           .on_click(() => pick(tab))
           .child(div().size(14).flex_none().when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14))))
           .child(div().flex_1().min_w(0).truncate().child(name))
-          .when(tab.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
-          .when(tab.status === "blocked" || tab.status === "done", el => el.child(div().size(6).rounded(3).flex_none().bg(t[tab.status])));
+          .when(status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
+          .when(status === "blocked" || status === "done", el => el.child(div().size(6).rounded(3).flex_none().bg(t[status])));
       }));
   }
 
@@ -428,6 +446,8 @@ export default class Tabs extends View {
     const allPanes = panes();
     const root = layout(), sidebar = findNode(root, SIDEBAR.id), w = window();
     const nova = novaWorkspace(root);
+    const deckRows = nova ? shared("ultra.agentdeck.sidebar.v1")?.rows : null;
+    const deckByAddress = deckRows ? new Map(deckRows.map(r => [r.address, r.status])) : null;
     const ray=nova&&rayEnabled(root);
     const brand=ray&&!hidden?shared("ultra.ray.identity.v1")?.[space?.id]:null;
     const tint = nova && !hidden ? brand?.color||projectColor(shared("space.colors"),space?.id) : t.solid;
@@ -502,8 +522,9 @@ export default class Tabs extends View {
       const program = lead?.program;
       // names: a tab's number and a bare program's name stay; the rest is made up.
       const name = hidden ? alias.label(label(c, lead), program?.name) : label(c, lead);
+      const status = effectiveTabStatus(c, allPanes, deckByAddress);
       const programSheet = c.active && sheetColor;
-      const activity=ray&&!c.active&&rayActivity(c.status);
+      const activity=ray&&!c.active&&rayActivity(status);
       const ink = c.active ? sheetInk ?? t.foreground : activity?.label??t.muted;
       const squeeze = c.active && narrowTab;
       const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(squeeze ? 4 : 13).gap(squeeze ? 4 : 7).rounded_t(9).items_center().flex_none().text_size(12.5)
@@ -530,8 +551,8 @@ export default class Tabs extends View {
           .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
         .child(div().min_w(0).max_w(170).truncate().child(name))
         .when(!squeeze && Boolean(c.zoomed), el => el.child(svg("mods/pane/unzoom.svg").size(12).flex_none().text_color(t.accent)))
-        .when(!squeeze && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
-        .when(!squeeze && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])))
+        .when(!squeeze && status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
+        .when(!squeeze && (status === "blocked" || status === "done"), el => el.child(div().size(6).rounded(3).bg(t[status])))
         .when(c.active && !squeeze, el => el.child(div().id(`close-${c.id}`).flex_none().text_color(closeInk ?? t.dim).hover(s => s.text_color(ink))
           .accessibility_label("Close tab").tooltip("Close tab")
           .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); openOverlay({mod:"ultra-tools",kind:"dialog",width:490,height:236,props:{tool:"menu",confirm:{kind:"tab",id:c.id}}}); }).child(svg("mods/pane/close.svg").size(12))));

@@ -1,4 +1,4 @@
-# Ultra-herdr Desktop 3.5.1 User Guide
+# Ultra-herdr Desktop 3.6.6 User Guide
 
 [한국어](GUIDE.ko.md) · [English README](../README.en.md) · [Korean README](../README.md)
 
@@ -138,6 +138,7 @@ These come from the Mac, SV, and HOME profiles. If an OS/app shortcut conflicts,
 | Content search / next / previous | ⇧⌘F / F4 / Shift+F4 | Alt+Shift+F / F4 / Shift+F4 |
 | Usage / hide names | ⇧⌘U / ⇧⌘H | Alt+Shift+U / Ctrl+Shift+H |
 | Agent switcher / Quick Actions | ⌥⌘J / Alt+Q | Alt+Shift+J / Alt+Q |
+| Composer prediction 1–3 / dismiss | ⌃⇧1–3 / ⌃⇧0 | Ctrl+Shift+1–3 / Ctrl+Shift+0 |
 | Undo file move/rename | ⌥⌘Z | Alt+Shift+Z |
 | OmniSearch / Auto Title | Ctrl+Shift+F / ⌥⌘T | Ctrl+Shift+F / Alt+Shift+T (SV) |
 | skillshare / Agenttrail | ⌥⌘S / ⌥⌘M | Alt+Shift+S / Alt+Shift+M (SV) |

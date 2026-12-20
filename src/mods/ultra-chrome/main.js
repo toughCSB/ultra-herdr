@@ -5,7 +5,12 @@ import { SettingsInspector } from "./inspector.js";
 import { find, narrow, toggleSidebar, rayBrand, novaBrand } from "./brand.js";
 import { showTool, sidebarViews, communityTools } from "./menu.js";
 import { renderFooter } from "./footer.js";
-import { startServices, syncTerminalColors } from "./services.js";
+import { startServices, syncCodexTasks, syncTerminalColors } from "./services.js";
+import {
+  PredictionBarController,
+  renderPredictionsStatusToggle,
+  togglePredictionsFromCommand,
+} from "./predictions.js";
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { theme, run, props, window, shared, layout } from "herdr";
@@ -19,15 +24,44 @@ function usageSummary() {
 
 export default class WorkspaceChrome extends View {
   init(_props, cx) {
+    if (props()?.predictions) {
+      this.predictions = new PredictionBarController({
+        barId: props()?.barId ?? "predictions-bar",
+      });
+      if (!herdr.checking?.()) cx.spawn(async (asyncCx) => {
+        for (;;) {
+          let key;
+          try { key = await herdr.nextCommand(); } catch { return; }
+          if (key === "prediction-1") await this.predictions.acceptByIndex(0, asyncCx);
+          else if (key === "prediction-2") await this.predictions.acceptByIndex(1, asyncCx);
+          else if (key === "prediction-3") await this.predictions.acceptByIndex(2, asyncCx);
+          else if (key === "prediction-dismiss") this.predictions.dismissCurrentTurn(asyncCx);
+          else if (key === "predictions-toggle") { togglePredictionsFromCommand(); asyncCx.notify(); }
+        }
+      });
+      return;
+    }
+    if (props()?.predictionsToggle) {
+      if (!herdr.checking?.()) cx.spawn(async (asyncCx) => {
+        for (;;) {
+          let key;
+          try { key = await herdr.nextCommand(); } catch { return; }
+          if (key === "predictions-toggle") { togglePredictionsFromCommand(); asyncCx.notify(); }
+        }
+      });
+      return;
+    }
     if (props()?.communityTools) {this.category=props().category??"work";return;}
     if (props()?.tools) {
       this.recent = [];
       this.services = startServices(cx);
-      if (!herdr.checking?.()) cx.spawn(async () => {
+      if (!herdr.checking?.()) cx.spawn(async (asyncCx) => {
         for (;;) {
           let key;
           try { key = await herdr.nextCommand(); } catch { return; }
-          if (key.startsWith("theme-")) await chooseTheme(key.slice(6));
+          if (key === "predictions-toggle") { togglePredictionsFromCommand(); asyncCx.notify(); }
+          else if (key.startsWith("prediction-")) continue;
+          else if (key.startsWith("theme-")) await chooseTheme(key.slice(6));
           else showTool(key, this.recent);
         }
       });
@@ -37,6 +71,9 @@ export default class WorkspaceChrome extends View {
       this.inspector = new SettingsInspector(cx);
       return;
     }
+  }
+  close() {
+    this.predictions?.close();
   }
   button(id, label, action) {
     const t = theme();
@@ -54,11 +91,16 @@ export default class WorkspaceChrome extends View {
   sidebarViews() { return sidebarViews(this); }
   communityTools(cx) { return communityTools(this, cx); }
   render(cx) {
+    if (this.predictions) return this.predictions.render(cx);
+    if (props()?.predictionsToggle) return renderPredictionsStatusToggle(cx);
     if (props()?.communityTools) return this.communityTools(cx);
     if (this.inspector) return this.inspector.render();
     if (props()?.tools) {
       this.trackRecent();
-      if (this.services) syncTerminalColors(this.services, cx);
+      if (this.services) {
+        syncTerminalColors(this.services, cx);
+        syncCodexTasks(this.services, cx);
+      }
     }
     if (props()?.sidebarViews) return this.sidebarViews();
     const root=layout(), t=sidebarColors(theme(),root), collapsed=narrow(root);

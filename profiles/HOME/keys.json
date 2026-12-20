@@ -38,5 +38,9 @@
   "alt-shift-6": "agent.select:6",
   "alt-shift-7": "agent.select:7",
   "alt-shift-8": "agent.select:8",
-  "alt-shift-9": "agent.select:9"
+  "alt-shift-9": "agent.select:9",
+  "ctrl-shift-1": "ultra-chrome.prediction-1",
+  "ctrl-shift-2": "ultra-chrome.prediction-2",
+  "ctrl-shift-3": "ultra-chrome.prediction-3",
+  "ctrl-shift-0": "ultra-chrome.prediction-dismiss"
 }

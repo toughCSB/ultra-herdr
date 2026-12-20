@@ -277,6 +277,20 @@
           "gap": 8
         },
         {
+          "id": "predictions-bar",
+          "type": "block",
+          "content": {
+            "mod": "ultra-chrome",
+            "props": {
+              "predictions": true,
+              "barId": "predictions-bar"
+            }
+          },
+          "size": {
+            "px": 30
+          }
+        },
+        {
           "id": "status-row",
           "type": "row",
           "resizable": false,
@@ -292,6 +306,19 @@
               },
               "size": {
                 "weight": 1
+              }
+            },
+            {
+              "id": "predictions-toggle",
+              "type": "block",
+              "content": {
+                "mod": "ultra-chrome",
+                "props": {
+                  "predictionsToggle": true
+                }
+              },
+              "size": {
+                "px": 74
               }
             },
             {

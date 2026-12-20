@@ -125,8 +125,9 @@ export default class Pane extends View {
     const root = layout();
     const bottom = paneFrame(root)?.header?.position === "bottom";
     const pic = icon(p.program, 14, p.focused ? t.foreground : t.dim);
-    const st = p.status;
     const nova = novaWorkspace(root);
+    const deckRow = nova && p.terminal ? shared("ultra.agentdeck.sidebar.v1")?.rows?.find(r => r.address === p.terminal) : null;
+    const st = deckRow?.status ?? p.status;
     const split = nova ? all.filter(item=>item.tab===p.tab) : [];
     const map=split.length>1&&rayEnabled(root)?splitIndex(split,shared(MAP_KEY)).get(p.tab):null;
     const project=nova&&!hidden?spaces().find(s=>s.tabs?.some(c=>c.id===p.tab))?.id:null;

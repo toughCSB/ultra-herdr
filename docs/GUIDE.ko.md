@@ -1,4 +1,4 @@
-# Ultra-herdr Desktop 3.5.1 사용 가이드
+# Ultra-herdr Desktop 3.6.6 사용 가이드
 
 [English](GUIDE.en.md) · [한국어 README](../README.md) · [English README](../README.en.md)
 
@@ -138,6 +138,7 @@ Power Tools는 해당 기기에 설치된 전체판과 연결됩니다. Windows�
 | 내용 검색 / 다음·이전 | ⇧⌘F / F4·Shift+F4 | Alt+Shift+F / F4·Shift+F4 |
 | 전체 사용량 / 이름 가리기 | ⇧⌘U / ⇧⌘H | Alt+Shift+U / Ctrl+Shift+H |
 | 에이전트 전환 / Quick Actions | ⌥⌘J / Alt+Q | Alt+Shift+J / Alt+Q |
+| 예측 제안 1~3 입력창 채움 / 닫기 | ⌃⇧1~3 / ⌃⇧0 | Ctrl+Shift+1~3 / Ctrl+Shift+0 |
 | 파일 작업 되돌리기 | ⌥⌘Z | Alt+Shift+Z |
 | OmniSearch / Auto Title | Ctrl+Shift+F / ⌥⌘T | Ctrl+Shift+F / Alt+Shift+T (SV) |
 | skillshare / Agenttrail | ⌥⌘S / ⌥⌘M | Alt+Shift+S / Alt+Shift+M (SV) |

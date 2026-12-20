@@ -19,7 +19,12 @@
     { "title": "분할 미니맵", "command": "ultra-chrome.splits", "group": "Ultra" },
     { "title": "현재 프로젝트 메뉴", "command": "ultra-chrome.project-menu", "group": "Ultra" },
     { "title": "현재 탭 메뉴", "command": "ultra-chrome.tab-menu", "group": "Ultra" },
-    { "title": "현재 페인 메뉴", "command": "ultra-chrome.pane-menu", "group": "Ultra" }
+    { "title": "현재 페인 메뉴", "command": "ultra-chrome.pane-menu", "group": "Ultra" },
+    { "title": "예측 제안 1번 입력창에 채우기", "command": "ultra-chrome.prediction-1", "group": "Ultra", "words": "prediction 1 예측 제안 1번" },
+    { "title": "예측 제안 2번 입력창에 채우기", "command": "ultra-chrome.prediction-2", "group": "Ultra", "words": "prediction 2 예측 제안 2번" },
+    { "title": "예측 제안 3번 입력창에 채우기", "command": "ultra-chrome.prediction-3", "group": "Ultra", "words": "prediction 3 예측 제안 3번" },
+    { "title": "이번 턴 예측 제안 닫기", "command": "ultra-chrome.prediction-dismiss", "group": "Ultra", "words": "prediction dismiss 예측 제안 닫기" },
+    { "title": "프롬프트 예측 제안 전환", "command": "ultra-chrome.predictions-toggle", "group": "Ultra", "words": "predictions suggestions 예측 제안" }
   ],
   "cloned_from": {
     "name": "workspace-chrome",

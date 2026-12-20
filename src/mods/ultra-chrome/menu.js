@@ -122,7 +122,7 @@ export function communityTools(view, cx) {
       extensions:"ui-blocks",notes:"ui-notebook-pen",prompts:"ui-messages-square",sessions:"ui-calendar-clock",monitor:"ui-monitor-cog",
       dashboard:"ui-layout-dashboard",collab:"ui-users-round",prs:"ui-git-pull-request",identity:"ui-palette",display:"ui-settings-2",alerts:"ui-bell-ring",
       files:"ui-folder-open",changes:"git-branch",search:"search",titles:"square-pen",skills:"ui-book-open",map:"git-branch",web:"ui-globe",editor:"square-pen",
-      appsettings:"settings",power:"ui-monitor-cog",inspect:"file-text",machine:"plus",mask:"ui-shield-check"};
+      appsettings:"settings",power:"ui-monitor-cog",inspect:"file-text",machine:"plus",mask:"ui-shield-check",predictions:"ui-sparkles"};
     const mac = DEVICE === "Mac";
     const row = (id, name, hint, action) => h_flex().id(id).h(35).flex_none().px(10).items_center()
       .justify_between().rounded(6).cursor_pointer().hover(el => el.bg(t.hover))
@@ -150,6 +150,7 @@ export function communityTools(view, cx) {
       section.child(row("tool-display","화면 구성","도구 모음과 표시",()=>showTool("display",recent)))
         .child(row("tool-identity","프로젝트 꾸미기","Ray · 아이콘과 색상",()=>showTool("identity",recent)))
         .child(row("tool-alerts","휴대폰 알림","전송 범위",()=>showTool("alerts",recent)))
+        .child(row("tool-predictions",shared("ultra.predictions.v1")?.enabled===false?"프롬프트 예측 제안 켜기":"프롬프트 예측 제안 끄기",shared("ultra.predictions.v1")?.enabled===false?"꺼짐":"켜짐",()=>run("ultra-chrome.predictions-toggle")))
         .child(row("tool-mask",shared("names.hidden")?"이름 가리기 해제":"이름 가리기",mac?"⇧⌘H":"Ctrl Shift H",()=>run("hide-names.toggle")))
         .child(div().h(1).my(6).bg(t.border))
         .child(row("tool-appsettings","Herdr 설정","앱",()=>run("app.settings")))

@@ -43,5 +43,9 @@
   "alt-shift-t": "mod.open:auto-title",
   "alt-shift-j": "ultra-chrome.switcher",
   "alt-shift-s": "layout.toggle:skillshare-panel",
-  "alt-shift-m": "layout.toggle:trail-panel"
+  "alt-shift-m": "layout.toggle:trail-panel",
+  "ctrl-shift-1": "ultra-chrome.prediction-1",
+  "ctrl-shift-2": "ultra-chrome.prediction-2",
+  "ctrl-shift-3": "ultra-chrome.prediction-3",
+  "ctrl-shift-0": "ultra-chrome.prediction-dismiss"
 }

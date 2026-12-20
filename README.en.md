@@ -6,7 +6,7 @@
 
 [한국어](README.md)　·　[English](README.en.md)　｜　[Install](#installation)　·　[Menu and keyboard guide](docs/GUIDE.en.md)　·　[Update and restore](#update-and-restore)
 
-[**3.5.1**](CHANGELOG.md)　 /　 Herdr Desktop　 /　 macOS · Windows
+[**3.6.6**](CHANGELOG.md)　 /　 Herdr Desktop　 /　 macOS · Windows
 
 </div>
 

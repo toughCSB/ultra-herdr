@@ -400,7 +400,7 @@ class ManagerTests(unittest.TestCase):
             self.assertEqual(len(nodes), len({n['id'] for n in nodes}))
             return {n['id']:n for n in nodes}
         home, sv = index('HOME'), index('SV')
-        for key in ('usage-side','sidebar-views','ultra-lists','panel-body','search-keys','status-row'):
+        for key in ('usage-side','sidebar-views','ultra-lists','panel-body','search-keys','predictions-bar','status-row'):
             self.assertEqual(home[key],sv[key])
         self.assertEqual(home['tabs']['content']['mod'],'tabs-names')
         self.assertTrue(home['sidebar-views']['content']['props']['tools'])
@@ -414,9 +414,9 @@ class ManagerTests(unittest.TestCase):
 
     def test_profiles_supply_local_device_name_and_preserve_layouts(self):
         prior_layout_hashes = {
-            'Mac': 'a00602d0fbe5c419a7990cfbc8856950c419da1217eff2fc279cde7150ee1920',
-            'SV': '173bae993e1df7a7539201c08ba0e120c71842c2f9eed29121ae9469e9aa234c',
-            'HOME': '93b0a7c64d11349ab4f1fabe79bc2bd2c936e3751ca623fa4789243b261d2ea6',
+            'Mac': 'caa60319f85b9a9959ea6b0e65dfb4fab8a075717b13afe3c900c3619ca25980',
+            'SV': 'b8ddf99b931208467f0af902b1b8e50f79edb2798392dd7ed0d92761fefe033c',
+            'HOME': '236e9e5c030685a22b09bd6c8fb621ee127f07aa027cf3e0ecf40737a088849a',
         }
         for name in ('Mac', 'SV', 'HOME'):
             bundle = ultra.bundle(name, source='development')
@@ -425,7 +425,13 @@ class ManagerTests(unittest.TestCase):
             self.assertIn(f'export const VERSION = "{ultra.version()}"', module)
             layout = base64.b64decode(bundle['files']['layouts/ultra-herdr.json'])
             self.assertEqual(hashlib.sha256(layout).hexdigest(), prior_layout_hashes[name])
-            self.assertEqual(json.loads(layout), profile_layout(name))
+            parsed_layout = json.loads(layout)
+            self.assertEqual(parsed_layout, profile_layout(name))
+            work_node = next(n for n in parsed_layout['children'] if n.get('id') == 'work')
+            work_ids = [n['id'] for n in work_node['children']]
+            self.assertIn('predictions-bar', work_ids)
+            status_node = next(n for n in work_node['children'] if n['id'] == 'status-row')
+            self.assertIn('predictions-toggle', [n['id'] for n in status_node['children']])
             for path in bundle['files']:
                 self.assertTrue(device.allowed(path))
         sv = profile_layout('SV')

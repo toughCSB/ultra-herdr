@@ -50,15 +50,16 @@ console.log("Chrome menu routing and caller-specific geometry OK");
 // The command host owns recovery and palette timers. Rendering the footer is
 // not required to initialize or refresh either service.
 const services=new vm.SourceTextModule(await readFile(process.env.CHROME_HOME+"/services.js","utf8"));
-const timers=new Map(),runs=[],jobs=[];
+const timers=new Map(),delayed=[],runs=[],jobs=[];
+let codexTerminals=[];
 const api={theme:()=>({background:"#000",foreground:"#fff"}),panes:()=>[{terminal:"t1"},{terminal:"sv/t1"}],
-  terminals:()=>[],appHome:()=>"/test",shared:()=>null,setShared:()=>{},notify:()=>{},checking:()=>false,
+  terminals:()=>codexTerminals,appHome:()=>"/test",shared:()=>null,setShared:()=>{},notify:()=>{},checking:()=>false,
   exec:async(cmd,[file,data])=>{
     runs.push([file,JSON.parse(data)]);
     return {code:0,stdout:JSON.stringify(file.endsWith("recovery.mjs")?{events:[],errors:[]}:
       {written:2,skipped:0,protected:0,failed:0})};
   }};
-const ctx={notify(){},timer:{every:(ms,fn)=>timers.set(ms,fn)},spawn:fn=>jobs.push(fn(ctx))};
+const ctx={notify(){},timer:{every:(ms,fn)=>timers.set(ms,fn),after:(ms,fn)=>delayed.push([ms,fn])},spawn:fn=>jobs.push(fn(ctx))};
 await services.link(name=>{
   const values=name==="herdr"?api:{currentTheme:()=>"ultra-brown"};
   return new vm.SyntheticModule(Object.keys(values),function(){
@@ -69,13 +70,23 @@ await services.evaluate();
 const service=services.namespace.startServices(ctx);
 services.namespace.syncTerminalColors(service,ctx);
 services.namespace.syncTerminalColors(service,ctx);
+codexTerminals=[{address:"t1",state:"live",status:{app:"codex",state:"working"},status_ms:10}];
+services.namespace.syncCodexTasks(service,ctx);
+services.namespace.syncCodexTasks(service,ctx);
+assert.equal(delayed.length,0,"Initial Codex snapshot must not queue a duplicate scan");
 await Promise.all(jobs);
 assert.equal(runs.length,2);
 assert.deepEqual(runs[0][1].addresses,["t1"]);
 assert.deepEqual(runs[1][1].addresses,["sv/t1","t1"]);
 services.namespace.syncTerminalColors(service,ctx);
 assert.equal(runs.length,2);
+codexTerminals=[{address:"t1",state:"live",status:{app:"codex",state:"idle"},status_ms:20}];
+services.namespace.syncCodexTasks(service,ctx);
+assert.equal(delayed.length,1,"Codex working->idle transition must schedule an immediate task scan");
+delayed.shift()[1](ctx);
+await Promise.all(jobs);
+assert.equal(runs.length,3);
 timers.get(30000)(ctx);
 timers.get(15000)(ctx);
 await Promise.all(jobs);
-assert.equal(runs.length,4);
+assert.equal(runs.length,5);

@@ -9,7 +9,11 @@ export function startServices(cx) {
     cx.timer.every(30000, cx => syncTerminalColors(state, cx, true));
     let active = null;
     const tick = (cx) => {
-      if (active && Date.now() - active.started < 35000) return;
+      if (active && Date.now() - active.started < 35000) {
+        state.rescanPending = true;
+        return;
+      }
+      state.rescanPending = false;
       const addresses = [...new Set(panes().map(p => p.terminal).filter(id => id && !id.includes('/')))];
       if (!addresses.length) return;
       const attempt = { started: Date.now() }; active = attempt;
@@ -35,12 +39,50 @@ export function startServices(cx) {
               changed = true;
             }
           }
-        } finally { if (active === attempt) { active = null; if (changed) cx.notify(); } }
+        } finally {
+          if (active === attempt) {
+            active = null;
+            if (changed) cx.notify();
+            if (state.rescanPending) {
+              state.rescanPending = false;
+              state.scheduleScan(cx);
+            }
+          }
+        }
       });
+    };
+    state.scheduleScan = (cx) => {
+      if (state.scanTimerQueued) return;
+      if (typeof cx.timer?.after === 'function') {
+        state.scanTimerQueued = true;
+        cx.timer.after(250, (cx) => {
+          state.scanTimerQueued = false;
+          tick(cx);
+        });
+      } else {
+        tick(cx);
+      }
     };
     cx.timer.every(15000, tick);
     tick(cx);
     return state;
+}
+
+export function syncCodexTasks(state, cx) {
+    if (herdr.checking?.() || !state?.scheduleScan) return;
+    const stamp = herdr.terminals()
+      .filter(t => t.state === 'live' && t.address && !t.address.includes('/') && String(t.status?.app ?? '').toLowerCase() === 'codex')
+      .map(t => `${t.address}:${typeof t.status === 'string' ? t.status : t.status?.state ?? ''}:${t.status_ms ?? 0}`)
+      .sort()
+      .join('|');
+    if (state.codexStamp === undefined) {
+      state.codexStamp = stamp;
+      return;
+    }
+    if (stamp !== state.codexStamp) {
+      state.codexStamp = stamp;
+      state.scheduleScan(cx);
+    }
 }
 
 export function syncTerminalColors(state, cx, refresh = false, name = currentTheme()) {

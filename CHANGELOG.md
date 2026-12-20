@@ -8,6 +8,32 @@ The default branch switched to Ultra-herdr Desktop at 3.0.1. The previous TUI pl
 - Pick the Codex account locally on each device. Missing or invalid account choices never select a different account.
 - Version 3.0.1 checks the task and Core acknowledgement before clearing unread results. Version 3.0.0 unified status, quota and deployment checks across profiles.
 
+## 3.6.6 — 2026-12-21
+
+- 예측 제안 칩 클릭·단축키(`Ctrl+Shift+1~3`) 수락 및 프롬프트 데스크(`ultra-tools/desk.js`) 붙여넣기에서 Herdr 모드 샌드박스의 클립보드 읽기 권한 거부를 안전하게 처리하고, 클릭 핸들러 안에서 동기 클립보드 쓰기 → `pane.focus` → `terminal.paste`(자동 전송 금지 유지)를 실행하며 같은 턴의 확인 상태 전환(`done` → `idle`) 중에도 제안 칩이 유지되도록 보강했다.
+- Fixed Composer Prediction chip/shortcut acceptance and Prompt Desk paste under Herdr's clipboard-read sandbox by safely guarding `read_from_clipboard()`, restoring terminal focus synchronously before `terminal.paste` without auto-submitting, and keeping `turnKey` stable across `done` -> `idle` acknowledgement.
+
+## 3.6.5 — 2026-12-21
+
+- macOS GUI `Herdr.app` 비로그인 셸 환경을 위한 플랫폼별 `node` 바이너리 탐색·캐시, `pywin32` 없이 동작하는 표준 라이브러리 `ctypes` 기반 Windows 자격 증명 조회, 환경변수 키 인증 오류(`400/401/403`) 시 자격 증명 저장소 폴백 재시도를 추가했다.
+- Added cross-platform `node` binary discovery and caching for GUI app environments, stdlib `ctypes` Windows Credential Manager lookup without `pywin32`, and automatic credential-store fallback retries on HTTP 400/401/403.
+
+## 3.6.4 — 2026-12-21
+
+- 프롬프트 예측 제안 1순위 모델을 `gemini-helium`(`thinkingLevel: "LOW"`, `thought` 파트 제외)으로, 2순위 폴백 모델을 `gpt-6-luna`(`max_completion_tokens: 480`)로 갱신하고 3순위 한국어 문맥 휴리스틱 폴백을 유지했다.
+- Upgraded Composer Predictions Tier 1 to `gemini-helium` (`thinkingLevel: "LOW"`, filtering `thought` parts) and Tier 2 to `gpt-6-luna` (`max_completion_tokens: 480`), backed by the Korean heuristic fallback.
+
+## 3.6.0–3.6.3 — 2026-12-21
+
+- 코딩 에이전트 터미널(`agy`·`codex`·`claude`·`omo` 등, 일반 셸 제외)의 턴이 완료될 때 최근 문맥(이전 400자 + 마지막 답변 앞 600자·끝 600자)에서 한국어 후속 지시·질문 1~3개를 비동기로 생성하는 네이티브 GPUI 예측 제안 바(`ultra-chrome/predictions.js`)를 추가했다.
+- 5,000ms 단일 마감 시간 공유 3단계 파이프라인, SHA-256 기반 48개 LRU 캐시(LLM 15분·휴리스틱 45초 TTL), 참조 카운팅 `inFlight` 공유 및 취소 격리, 고시인성 하늘색 제안 칩과 테마 일치 외곽 바, 단축키(`Ctrl+Shift+1~3`, 닫기 `Ctrl+Shift+0`), 무깜빡임 30px 고정 슬롯 및 인라인 실행을 적용했다.
+- Added the native GPUI Composer Predictions bar (`ultra-chrome/predictions.js`) for coding agent panes: extracts stripped TUI context (400-char prior + 600+600 head/tail), runs a 5,000ms 3-tier pipeline with a 48-entry SHA-256 LRU cache and ref-counted `inFlight` abort isolation, inserts drafts without auto-submitting via click or `Ctrl+Shift+1..3` (`Ctrl+Shift+0` dismiss), and eliminates hot-reload/SIGWINCH flicker.
+
+## 3.5.2 — 2026-12-20
+
+- 분할 페인 등 좁은 열 너비에서 축약·중간 생략(`◈ 01900002…0004`)된 Codex HUD 대화 ID를 정확히 식별하고, 로컬 상태 전환 시 즉시 완료 스캔과 상단 탭·페인 헤더 상태 동기화를 수행한다.
+- Detects truncated and middle-elided Codex HUD conversation IDs in narrow split panes, triggers immediate completion scans on local status transitions, and syncs unread/blocked status across tabs and pane headers.
+
 ## 3.5.1 — 2026-12-16
 
 - Codex 입력창 색상 오버레이(`composer-colors.cjs`)에 DEC Synchronized Output(`\x1b[?2026h`..`\x1b[?2026l`)과 열 너비(`cols`) 가드를 추가해 스트리밍 중 화면 깨짐과 열 초과 줄바꿈 점프를 방지했다.

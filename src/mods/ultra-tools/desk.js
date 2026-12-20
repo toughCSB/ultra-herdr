@@ -7,6 +7,10 @@ const archive=()=>shared("ultra.archive.v1");
 const localSpace=s=>s?.id?.split("/").pop();
 const identity=(s,on)=>({space:localSpace(s),on,coreId:archive()?.machines?.[on??"@local"]?.coreId});
 const valid=(s,on)=>s && spaces().some(x=>x.id===s.id && x.machine===on);
+const readClipboardSafe=cx=>{
+  if(typeof cx?.read_from_clipboard!=="function")return undefined;
+  try{return cx.read_from_clipboard();}catch{return undefined;}
+};
 async function request(host,kind,context,change){
   const body={kind,space:context.space,on:context.on,coreId:context.coreId,
     ...(change?{change,version:context.version}:{})};
@@ -216,8 +220,12 @@ export class Prompts {
   }
   copy(cx){
     const text=this.text.value();if(!text.trim())return;
-    this.previousClipboard=cx.read_from_clipboard();cx.write_to_clipboard(text);
-    this.host.message="클립보드에 복사했습니다. 기존 클립보드는 복원 버튼으로 되돌릴 수 있습니다.";cx.notify();
+    this.previousClipboard=readClipboardSafe(cx);cx.write_to_clipboard(text);
+    this.host.error="";
+    this.host.message=typeof this.previousClipboard==="string"
+      ?"클립보드에 복사했습니다. 기존 클립보드는 복원 버튼으로 되돌릴 수 있습니다."
+      :"클립보드에 복사했습니다.";
+    cx.notify();
   }
   paste(cx){
     const text=this.text.value().replace(/[\r\n]+/g," ").trim();
@@ -225,9 +233,11 @@ export class Prompts {
     if(!text||!terminal||focused()?.terminal!==terminal){
       this.host.error="대상 터미널이 바뀌었습니다. 다시 열고 현재 입력창을 확인하세요.";cx.notify();return;
     }
-    this.previousClipboard=cx.read_from_clipboard();cx.write_to_clipboard(text);
+    this.previousClipboard=readClipboardSafe(cx);cx.write_to_clipboard(text);
     try{
+      if(this.host.docked)run("pane.focus",{terminal});
       run("terminal.paste");
+      this.host.error="";
       this.host.message="현재 커서에 붙여넣었습니다. 기존 입력 초안은 유지되며 전송하지 않았습니다.";
     }catch(e){this.host.error=String(e.message??e);}
     cx.notify();

@@ -51,5 +51,9 @@
   "cmd-alt-t": "mod.open:auto-title",
   "cmd-alt-s": "layout.toggle:skillshare-panel",
   "cmd-alt-m": "layout.toggle:trail-panel",
-  "cmd-alt-b": "cockpit-browser.toggle-web"
+  "cmd-alt-b": "cockpit-browser.toggle-web",
+  "ctrl-shift-1": "ultra-chrome.prediction-1",
+  "ctrl-shift-2": "ultra-chrome.prediction-2",
+  "ctrl-shift-3": "ultra-chrome.prediction-3",
+  "ctrl-shift-0": "ultra-chrome.prediction-dismiss"
 }

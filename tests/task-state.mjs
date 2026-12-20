@@ -64,6 +64,8 @@ try{
  for(const id of [firstId,secondId])identities.prepare('INSERT INTO threads (id,cwd,history_mode,rollout_path) VALUES (?,?,?,?)').run(id,'d:/Project','paginated',file);
  identities.close();
  await assert.rejects(session('01900002','D:\\Project',{codexHome:folder}),e=>e.code==='ambiguous_identity');
+ assert.equal((await session('01900002…0004','D:\\Project',{codexHome:folder})).id,firstId);
+ assert.equal((await session('01900002…0005','D:\\Project',{codexHome:folder})).id,secondId);
  assert.equal((await session(firstId,'D:\\Project',{codexHome:folder})).id,firstId);
  console.log('PASS real identity lookup rejects a shared short prefix and accepts the exact conversation');
  const t={address:'t1',state:'live',keep:true,pid:10,created_ms:100,status:{app:'codex',state:'idle'},
