@@ -306,6 +306,10 @@ export default class UltraArchive extends View {
     const native = (command, args) => { this.dismiss(); run(command, args); };
     const worktree = (action) => {
       this.dismiss();
+      if (action === "new") {
+        openOverlay({mod: "ultra-tools", kind: "dialog", width: 560, height: 240, props: {tool: "worktree", space: space.id}});
+        return;
+      }
       openOverlay({mod: "worktree", kind: "dialog", ...(action === "open" ? {width: 560, height: 480} : {width: 440, height: 260}), props: {space: space.id, action}});
     };
     return v_flex().id("archive-actions").w_full().p(10).gap(7).bg(t.popover).text_color(t.foreground)

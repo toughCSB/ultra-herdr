@@ -77,7 +77,7 @@ def processes(pid, program):
         try:
             import psutil
         except ImportError:
-            if program not in ('claude','codex'):
+            if program not in ('claude','codex','agy'):
                 return []
             query = (f'Get-CimInstance Win32_Process -Filter "ParentProcessId={int(pid)}" | '
                      f'Where-Object Name -eq "{program}.exe" | Select-Object -ExpandProperty ProcessId')
@@ -169,7 +169,8 @@ def claude_session(pid, root):
 
 
 def agy_session(pid, root):
-    sid = unique(f.stem for f in open_files(pid,root/'presence') if f.parent==root/'presence' and f.suffix=='.lock')
+    pids = list(dict.fromkeys([pid, *processes(pid, 'agy')]))
+    sid = unique(f.stem for p in pids for f in open_files(p,root/'presence') if f.parent==root/'presence' and f.suffix=='.lock')
     logs = root/'brain'/sid/'.system_generated/logs'
     for name in ['transcript_full.jsonl','transcript.jsonl']:
         if (logs/name).is_file():

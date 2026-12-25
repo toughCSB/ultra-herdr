@@ -161,7 +161,7 @@ export class Sessions {
       if(live.kind==='uncertain') throw Error(live.reason);
       const archive=resolveArchive(spaces(),shared('ultra.archive.v1')).bySpace;
       const archived=new Set([...archive].filter(([,v])=>v?.archived).map(([id])=>id));
-      const [command,args]=targetPlan(item,spaces(),archived);
+      const [command,args]=targetPlan(item,spaces(),archived,{colorHost:true});
       run(command,args);
       this.host.dismiss();
     });

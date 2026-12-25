@@ -1,4 +1,4 @@
-# Ultra-herdr Desktop 3.6.6 User Guide
+# Ultra-herdr Desktop 3.8.1 User Guide
 
 [한국어](GUIDE.ko.md) · [English README](../README.en.md) · [Korean README](../README.md)
 
@@ -8,8 +8,8 @@ Ultra-herdr organizes Herdr desktop projects, agent sessions, panes, and tools i
 
 | Area | What it shows |
 | --- | --- |
-| Projects / project list | Spaces tied to project folders, with tabs. Click a project to focus its existing screen. |
-| Agents / agent list | Agents in visible panes, child work, and reported work state. Click an item to focus its pane. |
+| Projects / project list | Project clusters across all connected machines sorted by urgency (needs attention, working, unread done) and most recent work, with linked sub-worktrees indented under their parent project alongside inline branch names. |
+| Agents / agent list | Visible agents and child work sorted across machines by urgency first and most recent completion time next. Click an item to focus its existing pane. |
 | Top left **작업 · 관리 · 패널 · 설정** | Entry points to all Ultra tools. In the narrow sidebar, the grid **도구** button opens the four categories. |
 | Bottom **보관함 · theme buttons · 설정 조회** | Archived projects, theme selection, and current settings. |
 | Top **Editor · Files · Search · Git** | Power Tools editor, file browser, content search, and Git views. |

@@ -25,7 +25,7 @@ def generated(path):
     """Only the two known editor-generated files inside a mod are ignored."""
     parts = path.parts
     return (len(parts) == 4 and parts[:2] == ('src', 'mods')
-            and parts[2] in (*agent.MODS, 'skillshare') and parts[3] in ('gpui-kit.d.ts', 'jsconfig.json'))
+            and parts[2] in (*agent.MODS, *agent.OVERLAY_MODS, 'skillshare') and parts[3] in ('gpui-kit.d.ts', 'jsconfig.json'))
 
 
 def write_json(path, value):

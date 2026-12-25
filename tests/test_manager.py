@@ -110,7 +110,8 @@ class DeviceTests(unittest.TestCase):
         receipt = result['receipt']
         self.assertEqual(receipt['version'], ultra.version())
         self.assertEqual(receipt['files'], self.desired['desired_hashes'])
-        self.assertEqual(set(receipt['health']['checks']), set(device.MODS) | set(device.POWER_MODS) | {'skillshare'})
+        self.assertEqual(set(receipt['health']['checks']),
+                         set(device.MODS) | set(device.OVERLAY_MODS) | set(device.POWER_MODS) | {'skillshare'})
         keys = json.loads((self.home / 'keys.json').read_text())
         self.assertEqual(keys[device.KEY], self.desired['files']['keys.json'])
         for key in ('global', 'terminal', 'layout:other'):

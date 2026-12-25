@@ -6,7 +6,7 @@
 
 [한국어](README.md)　·　[English](README.en.md)　｜　[설치](#설치하기)　·　[메뉴와 단축키](docs/GUIDE.ko.md)　·　[업데이트와 복원](#업데이트와-복원)
 
-[**3.6.6**](CHANGELOG.md)　 /　 Herdr Desktop　 /　 macOS · Windows
+[**3.8.1**](CHANGELOG.md)　 /　 Herdr Desktop　 /　 macOS · Windows
 
 </div>
 
@@ -74,7 +74,7 @@ Ultra-herdr는 Herdr 데스크톱 앱에 프로젝트 트리, 에이전트 상�
 
 ## 설치하기
 
-이 저장소에는 Ultra 모드 6개, 테마, 레이아웃, 단축키, 일부 연동 코드와 설치 도구가 있습니다. **Herdr 앱과 Power Tools 전체판은 먼저 설치**해야 합니다. 한 대만 사용해도 됩니다.
+이 저장소에는 Ultra 모드 7개, 테마, 레이아웃, 단축키, 일부 연동 코드와 설치 도구가 있습니다. **Herdr 앱과 Power Tools 전체판은 먼저 설치**해야 합니다. 한 대만 사용해도 됩니다.
 
 ### 1. 내 기기에 맞는 구성 고르기
 

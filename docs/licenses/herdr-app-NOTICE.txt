@@ -1,0 +1,7 @@
+Herdr app v0.1.21 (https://github.com/herdrdev/herdr-app/tree/v0.1.21)
+Apache License, Version 2.0 (see power-tools-LICENSE.txt in this directory).
+
+src/mods/ultra-new-menu/main.js adapts Herdr's defaults/mods/new-menu/main.js
+to open the Ultra worktree dialog and skip agent discovery during mod checks.
+src/mods/ultra-tools/worktree.mjs adapts the branch slug rules from Herdr's
+defaults/mods/worktree/main.js, including extra handling for Windows device names.

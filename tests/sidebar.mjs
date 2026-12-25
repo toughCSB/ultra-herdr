@@ -366,8 +366,8 @@ for(const [id,machine,ages] of [["A",null,[10,80]],["B",null,[40]],["C","sv",[11
 }
 focus={terminal:"tA0",pane:"pane-A0",space:"A"};
 Object.assign(branch,{shown:new Set(spaces.map(s=>s.id)),closedSessions:new Set(),folded:new Set()});
-draw('per-machine recent work',branch);
-assert.deepEqual([...branch.visibleOrder],["A","B","D","C"]);
+draw('cross-device recent work',branch);
+assert.deepEqual([...branch.visibleOrder],["D","C","A","B"]);
 assert.deepEqual([...branch.sessions.get("A")].map(i=>i.terminal),["tA1","tA0"]);
 const activeSession=nodes.get("session-pane-A0");
 assert.equal(activeSession.bg,"#09589d");
@@ -378,15 +378,17 @@ nodes.get("session-pane-A1").click({},tap);
 assert.equal(events.at(-1)[1].pane,"pane-A1");
 for(const sort of ["priority","grouped"]){
   state["agents.sort"]=sort;
-  draw("device order "+sort,view);
+  draw("recent work order "+sort,view);
   assert.deepEqual(Array.from(state['ultra.agentdeck.sidebar.v1'].rows,r=>r.address),
-    sort==="priority"?["tA1","tB0","tA0","sv/tD0","sv/tD1","sv/tC0"]:["tA1","tA0","tB0","sv/tD0","sv/tD1","sv/tC0"]);
+    sort==="priority"
+      ? ["sv/tD0","sv/tD1","sv/tC0","tA1","tB0","tA0"]
+      : ["sv/tD0","sv/tD1","sv/tC0","tA1","tA0","tB0"]);
 }
 terminals[3].status="blocked";
-agents[3].since=1; // Even an old request must beat newer idle sessions.
+agents[3].since=1; // Even an old request on a remote device must beat newer idle sessions everywhere.
 branch.closedSessions.add("C");
-draw("active device stays first",branch);
-assert.deepEqual([...branch.visibleOrder],["A","B","C","D"]);
+draw("blocked project rises to the very top across devices",branch);
+assert.deepEqual([...branch.visibleOrder],["C","D","A","B"]);
 function findPart(node,predicate){
   if(predicate(node))return node;
   for(const child of node.parts){
@@ -400,7 +402,7 @@ statusMark("space-C","#ff4242");
 branch.closedSessions.delete("C");
 terminals[2].status="working";
 draw("session colors",branch);
-assert.deepEqual([...branch.visibleOrder],["B","A","C","D"]);
+assert.deepEqual([...branch.visibleOrder],["C","B","D","A"]);
 const workingFill=nodes.get("space-B").bg,blockedFill=nodes.get("space-C").bg;
 assert.equal(new Set([workingFill,blockedFill,nodes.get("space-A").bg,nodes.get("space-D").bg]).size,4);
 assert.equal(nodes.get("session-pane-B0").bg,workingFill);
@@ -410,7 +412,7 @@ statusMark("session-pane-B0","#ffe000");
 statusMark("space-B","#ffe000");
 draw("agent colors",view);
 assert.deepEqual(Array.from(state['ultra.agentdeck.sidebar.v1'].rows,r=>r.address),
-  ["tB0","tA1","tA0","sv/tC0","sv/tD0","sv/tD1"]);
+  ["sv/tC0","tB0","sv/tD0","sv/tD1","tA1","tA0"]);
 assert.equal(nodes.get("ag-tB0").bg,workingFill);
 assert.equal(nodes.get("ag-sv/tC0").bg,blockedFill);
 assert.equal(nodes.get("sp-B").bg,workingFill);
@@ -430,7 +432,7 @@ state["agents.sort"]="grouped";
 terminals[0].status="blocked";
 terminals[1].status="working";
 draw("blocked before busy in the same project",branch);
-assert.deepEqual([...branch.visibleOrder],["A","B","C","D"]);
+assert.deepEqual([...branch.visibleOrder],["A","C","B","D"]);
 assert.deepEqual([...branch.sessions.get("A")].map(i=>i.terminal),["tA0","tA1"]);
 assert.equal(nodes.get("session-pane-A0").bg,activeSession.bg);
 assert.equal(nodes.get("session-pane-A1").bg,workingFill);
@@ -438,6 +440,7 @@ statusMark("session-pane-A0","#ff4242");
 terminals[0].status="working";
 terminals[1].status="idle";
 draw("busy before a more recent idle sibling",branch);
+assert.deepEqual([...branch.visibleOrder],["C","A","B","D"]);
 assert.deepEqual([...branch.sessions.get("A")].map(i=>i.terminal),["tA0","tA1"]);
 assert.equal(nodes.get("session-pane-A0").bg,activeSession.bg);
 terminals[0].status="idle";
@@ -448,15 +451,53 @@ terminals[2].status="idle";
 draw("new result",view);
 statusMark("ag-tB0","#00f16a");
 draw("completed project and session",branch);
+assert.deepEqual([...branch.visibleOrder],["C","B","D","A"]);
 statusMark("space-B","#00f16a");
 statusMark("session-pane-B0","#00f16a");
 agents[2].app=task;
+focus={terminal:"tB0",pane:"pane-B0",space:"B"};
+draw("acknowledge B",view);
+focus={terminal:"tA0",pane:"pane-A0",space:"A"};
 state["ultra.project.pins.v1"]=[JSON.stringify(["sv","D"]),JSON.stringify([null,"B"])];
-draw("pinned projects",branch);
-assert.deepEqual([...branch.visibleOrder],["B","A","C","D"]);
+draw("pinned projects keep badges while sorting idle projects by recent work",branch);
+assert.deepEqual([...branch.visibleOrder],["C","D","A","B"]);
 const hasPin=id=>findPart(nodes.get(id),item=>item.icon?.endsWith("marker-pin.svg"));
 assert.ok(hasPin("space-B"));
 assert.ok(!hasPin("space-A"));
+branch.git[JSON.stringify([null,"/B"])]={name:"repo",branch:"main",ahead:0,behind:0,repo:JSON.stringify([null,"/repo/.git"]),linked:false};
+branch.git[JSON.stringify(["sv","/D"])]={name:"repo",branch:"wt",ahead:0,behind:0,repo:JSON.stringify([null,"/repo/.git"]),linked:true};
+draw("cross-machine worktrees never nest across devices",branch);
+assert.deepEqual([...branch.visibleOrder],["C","D","A","B"]);
+// Same-machine linked worktree nests right under its parent project, lifting the
+// parent cluster to the worktree's recent work timestamp and showing its branch inline.
+branch.git={
+  [JSON.stringify([null,"/B"])]:{name:"Orbit-Console",branch:"main",ahead:0,behind:0,repo:JSON.stringify([null,"/B/.git"]),linked:false},
+  [JSON.stringify([null,"/A"])]:{name:"Orbit-Console",branch:"v4/renewal",ahead:2,behind:0,repo:JSON.stringify([null,"/B/.git"]),linked:true},
+};
+draw("nested sub-worktree under parent project",branch);
+assert.deepEqual([...branch.visibleOrder],["C","D","B","A"]);
+assert.equal(branch.lastRows.find(r=>r.w.id==="B").tree,null);
+assert.equal(branch.lastRows.find(r=>r.w.id==="B").worktreeCount,1);
+assert.equal(branch.lastRows.find(r=>r.w.id==="A").tree,"└─");
+assert.equal(nodes.get("space-B").h,33);
+assert.equal(nodes.get("space-A").h,28);
+assert.ok(labels.includes("v4/renewal")&&labels.includes("↑2"));
+assert.ok(findPart(nodes.get("space-A"),item=>item.icon?.endsWith("git-branch.svg")));
+nodes.get("space-B").menu({},tap);
+assert.deepEqual([...overlay.props.relatedSpaceIds],["B","A"]);
+// Even before async remote git resolves, `.herdr/worktrees/<name>` spaces nest immediately under their parent checkout.
+branch.git={};
+const oldFolders=[spaces[0].folder,spaces[1].folder,spaces[0].branch];
+spaces[1].folder="D:\\Demo Work\\Project\\Orbit-Console";
+spaces[0].folder="D:/Demo Work/Project/Orbit-Console/.herdr/worktrees/Orbit_V4";
+spaces[0].branch="v4/renewal";
+draw("instant worktree nesting before remote git finishes",branch);
+assert.deepEqual([...branch.visibleOrder],["C","D","B","A"]);
+assert.equal(branch.lastRows.find(r=>r.w.id==="A").tree,"└─");
+assert.ok(labels.includes("v4/renewal"));
+[spaces[0].folder,spaces[1].folder,spaces[0].branch]=oldFolders;
+draw("restored plain folders",branch);
+assert.deepEqual([...branch.visibleOrder],["C","D","A","B"]);
 const stars="ultra.project.favorites.v1",remote=JSON.stringify(["sv","C"]),local=JSON.stringify([null,"A"]);
 const initialEvents=events.length;
 const click=id=>nodes.get(id).click({},tap);
@@ -475,7 +516,7 @@ assert.ok(hasStar("space-A")&&hasStar("space-C")&&!hasStar("space-B"));
 assert.ok(nodes.has("machine-add-local")&&nodes.has("machine-add-sv")&&nodes.has("space-new"));
 assert.equal(events.length,initialEvents);
 assert.deepEqual([...state[stars].items],[remote,local]);
-assert.deepEqual([...branch.visibleOrder],["B","A","C","D"]);
+assert.deepEqual([...branch.visibleOrder],["C","D","A","B"]);
 assert.ok(ids.indexOf("project-favorites")<ids.indexOf("machine-local"));
 assert.ok(ids.indexOf("favorite-go-C")<ids.indexOf("favorite-go-A"));
 statusMark("favorite-go-C","#ff4242");
@@ -530,14 +571,24 @@ state["ultra.project.pins.v1"]=[];
 terminals[2].labels={"ultra.codex-task":JSON.stringify({v:1,session:"verified",created:10,rootPid:20,agentPid:20,
   status:"completed",completedAt:200,startedAt:190})};
 draw("verified completion above older idle",branch);
-assert.deepEqual([...branch.visibleOrder],["B","A","C","D"]);
+assert.deepEqual([...branch.visibleOrder],["C","B","D","A"]);
 terminals[2].pid=21;
 draw("obsolete task after replacement",branch);
-assert.deepEqual([...branch.visibleOrder],["A","B","C","D"]);
+assert.deepEqual([...branch.visibleOrder],["C","D","A","B"]);
+// A settled inactive tab hides idle sessions, but keeps running/blocked sessions visible.
+spaces[0].tabs[1].settled=true;
+spaces[0].tabs[1].active=false;
+draw("settled idle tab hidden",branch);
+assert.deepEqual([...branch.sessions.get("A")].map(i=>i.terminal),["tA0"]);
+terminals[1].status="working";
+draw("settled working tab stays visible",branch);
+assert.deepEqual([...branch.sessions.get("A")].map(i=>i.terminal),["tA1","tA0"]);
+terminals[1].status="idle";
+spaces[0].tabs[1].settled=false;
 width=44;
 state["ultra.project.pins.v1"]=[local];
 draw("compact and connected",branch);
 assert.ok(hasPin("space-A")&&hasStar("space-A"));
-assert.deepEqual([...branch.visibleOrder],["A","B","C","D"]);
+assert.deepEqual([...branch.visibleOrder],["C","D","A","B"]);
 assert.deepEqual(errors,[]);
 console.log('SIDEBAR_SNAPSHOTS_OK');

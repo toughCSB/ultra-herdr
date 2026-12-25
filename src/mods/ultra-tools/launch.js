@@ -66,7 +66,7 @@ export function launcher(v, cx) {
       choose(folder,cx);
       throw Error("같은 폴더가 이미 열려 있습니다. 실행 위치를 선택하세요.");
     }
-    const [command,args] = launchPlan({spaces:spaces(),archive:archive(),machine:on,folder,agent:v.agent,target});
+    const [command,args] = launchPlan({spaces:spaces(),archive:archive(),machine:on,folder,agent:v.agent,target,colorHost:true});
     run(command,args);
     v.dismiss();
   });

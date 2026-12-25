@@ -10,14 +10,18 @@ export function statusOf(rows) {
 
 // Use event time, never render, hover or focus time. A single tab can contain
 // several agents, so a tab-wide timestamp is only safe for a lone pane.
-export function recentWork(projects, agents, terminals) {
+export function recentWork(projects, agents, terminals, panes = []) {
   const live = new Map(terminals.map(t => [t.address, t]));
-  const tabs = new Map(), machine = new Map(), bySpace = new Map(), byAgent = new Map();
+  const tabs = new Map(), tabSpace = new Map(), machine = new Map(), bySpace = new Map(), byAgent = new Map(), byTerminal = new Map();
   for (const s of projects) {
     machine.set(s.id, s.machine ?? "");
-    for (const tab of s.tabs ?? []) if (tab.panes === 1) tabs.set(tab.id, tab);
+    for (const tab of s.tabs ?? []) {
+      tabSpace.set(tab.id, s.id);
+      if (tab.panes === 1) tabs.set(tab.id, tab);
+    }
   }
   const time = n => Number.isFinite(n) && n > 0 ? n : 0;
+  const agentSpaces = new Set();
   for (const a of agents) {
     const t = live.get(a.address), tab = tabs.get(a.tab);
     const task = providerKey(a) === "codex" ? taskProof(t) : null;
@@ -26,10 +30,25 @@ export function recentWork(projects, agents, terminals) {
     const turn = Math.max(time(task?.startedAt), time(task?.completedAt));
     const at = active ? Math.max(last, turn, time(tab?.working_since)) : turn || last;
     byAgent.set(a.address, at);
+    byTerminal.set(a.address, at);
+    agentSpaces.add(a.space);
     bySpace.set(a.space, Math.max(at, bySpace.get(a.space) ?? 0));
+  }
+  for (const t of terminals) {
+    if (!byTerminal.has(t.address)) {
+      byTerminal.set(t.address, time(t.status_ms) || time(t.created_ms));
+    }
+  }
+  for (const p of panes) {
+    if (!p?.tab || !p?.terminal) continue;
+    const spaceId = tabSpace.get(p.tab);
+    if (!spaceId || agentSpaces.has(spaceId)) continue;
+    const at = byTerminal.get(p.terminal) ?? 0;
+    bySpace.set(spaceId, Math.max(at, bySpace.get(spaceId) ?? 0));
   }
   return {
     agent: address => byAgent.get(address) ?? 0,
+    terminal: address => byTerminal.get(address) ?? byAgent.get(address) ?? 0,
     space: id => bySpace.get(id) ?? 0,
     deviceOrder(left, right) {
       const a=machine.get(left) ?? "", b=machine.get(right) ?? "";

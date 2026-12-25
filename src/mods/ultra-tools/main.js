@@ -23,15 +23,16 @@ import {Collab} from "./collab.js";
 import {Prs} from "./prs.js";
 import {Alerts} from "./alerts.js";
 import {Menu} from "./menu.js";
+import {Worktree} from "./worktree.js";
 import {button, input, label, line, list, note, row, device} from "./ui.js";
 
 const views={usage:Usage,chat:Chat,quota:Quota,splits:SplitPicker,notes:Notes,prompts:Prompts,display:Display,identity:Identity,sessions:Sessions,
-  monitor:Monitor,dashboard:Dashboard,collab:Collab,prs:Prs,alerts:Alerts,menu:Menu};
+  monitor:Monitor,dashboard:Dashboard,collab:Collab,prs:Prs,alerts:Alerts,menu:Menu,worktree:Worktree};
 const titles = {usage:"전체 에이전트 사용량",chat:"에이전트 대화",quota:"모델 사용 한도",splits:"분할 미니맵",notes:"프로젝트 메모",prompts:"자주 쓰는 지시문",display:"화면 구성",identity:"Ray · 프로젝트 꾸미기",
-  sessions:"이전 세션 · 복구",monitor:"실행 현황",dashboard:"통합 대시보드",collab:"대화 · 작업 위임",prs:"GitHub PR",alerts:"휴대폰 알림",menu:"빠른 메뉴",switcher:"에이전트 전환",todo:"프로젝트 할 일",launch:"새 작업 시작",preview:"미리보기",extensions:"확장 관리",timeline:"통합 타임라인"};
+  sessions:"이전 세션 · 복구",monitor:"실행 현황",dashboard:"통합 대시보드",collab:"대화 · 작업 위임",prs:"GitHub PR",alerts:"휴대폰 알림",menu:"빠른 메뉴",switcher:"에이전트 전환",todo:"프로젝트 할 일",launch:"새 작업 시작",preview:"미리보기",extensions:"확장 관리",timeline:"통합 타임라인",worktree:"새 Worktree"};
 const prompts = {usage:"",chat:"대화 검색",quota:"",splits:"",notes:"",prompts:"지시문 검색",display:"",identity:"문자 · 이모지 또는 이 컴퓨터의 PNG 절대 경로",
   sessions:"제목 · 폴더 · 대화 ID",monitor:"프로세스 검색",dashboard:"작업 · 명령 · 파일 · 링크 검색",
-  collab:"전달할 내용",prs:"PR 검색",alerts:"휴대폰에서 구독한 비공개 토픽",menu:"이름 입력",switcher:"프로젝트 · 탭 · 에이전트 · 기기 검색",todo:"할 일을 입력하고 Enter",launch:"프로젝트 폴더의 전체 경로",preview:"http://localhost:3000",extensions:"이름 · 마켓 검색",timeline:"프로젝트 · 탭 · 요청과 답변 요약 검색"};
+  collab:"전달할 내용",prs:"PR 검색",alerts:"휴대폰에서 구독한 비공개 토픽",menu:"이름 입력",switcher:"프로젝트 · 탭 · 에이전트 · 기기 검색",todo:"할 일을 입력하고 Enter",launch:"프로젝트 폴더의 전체 경로",preview:"http://localhost:3000",extensions:"이름 · 마켓 검색",timeline:"프로젝트 · 탭 · 요청과 답변 요약 검색",worktree:"브랜치 이름"};
 const archive = () => shared("ultra.archive.v1");
 
 export default class Tools extends View {
@@ -190,7 +191,7 @@ export default class Tools extends View {
     const t=theme();
     const nova=novaEnabled();
     const icons={usage:"ui-chart-no-axes-combined",chat:"ui-messages-square",quota:"ui-chart-pie",splits:"ui-columns-2",notes:"file-text",prompts:"square-pen",identity:"pin",display:"settings",sessions:"clock",
-      monitor:"monitor",dashboard:"layers",collab:"git-branch",prs:"git-compare",alerts:"server",menu:"layers",timeline:"clock",switcher:"layers",todo:"circle-check",launch:"terminal",preview:"monitor",extensions:"settings"};
+      monitor:"monitor",dashboard:"layers",collab:"git-branch",prs:"git-compare",alerts:"server",menu:"layers",timeline:"clock",switcher:"layers",todo:"circle-check",launch:"terminal",preview:"monitor",extensions:"settings",worktree:"git-branch"};
     const content = this.view?this.view.render(cx):this.timeline?this.timeline.render():this.tool==="launch"?launcher(this,cx):this.tool==="preview"?preview(this):
       this.tool==="extensions"?extensions(this):this.tool==="todo"?this.todos():this.switcher();
     const compact=this.docked||this.tool==="menu";

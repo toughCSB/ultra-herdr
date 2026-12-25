@@ -6,7 +6,7 @@
 
 [한국어](README.md)　·　[English](README.en.md)　｜　[Install](#installation)　·　[Menu and keyboard guide](docs/GUIDE.en.md)　·　[Update and restore](#update-and-restore)
 
-[**3.6.6**](CHANGELOG.md)　 /　 Herdr Desktop　 /　 macOS · Windows
+[**3.8.1**](CHANGELOG.md)　 /　 Herdr Desktop　 /　 macOS · Windows
 
 </div>
 
@@ -76,7 +76,7 @@ Korean labels are included so you can match them to the app.
 
 ## Installation
 
-This repository provides six Ultra mods, themes, layouts, shortcuts, integration patches and installation tools. **Install Herdr and the full Power Tools package first.** One computer is enough.
+This repository provides seven Ultra mods, themes, layouts, shortcuts, integration patches and installation tools. **Install Herdr and the full Power Tools package first.** One computer is enough.
 
 ### 1. Pick a profile
 

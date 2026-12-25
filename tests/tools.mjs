@@ -1,7 +1,7 @@
 import {strict as assert} from "node:assert";
 import {dirname} from "node:path";
 const dir=dirname(process.env.MOD_HOME);
-const {switchRows,projectMatches,launchPlan,agentOptions,webUrl,origins}=await import(dir+"/ultra-tools/model.js");
+const {switchRows,projectMatches,launchPlan,agentOptions,wrapAgentColorHost,webUrl,origins}=await import(dir+"/ultra-tools/model.js");
 const {syncTodos}=await import(dir+"/ultra-archive/todos.mjs");
 
 const folder=String.raw`D:\Demo Work\Project\음악회`;
@@ -24,6 +24,11 @@ assert.throws(()=>launchPlan({...args,target:"sv/sp2"}));
 assert.throws(()=>launchPlan({...args,folder:"../temp"}));
 assert.deepEqual(launchPlan({...args,folder:folder+"/new",agent:agent[1]}),["space.new",
   {machine:"sv",folder:folder+"/new",argv:["agy"],name:"new"}]);
+const wrappedAgy=launchPlan({...args,folder:folder+"/new",agent:agent[1],colorHost:true})[1].argv;
+assert.equal(wrappedAgy[0],"node");
+assert.equal(wrappedAgy[3],"agy");
+assert.equal(wrappedAgy[4],"agy");
+assert.deepEqual(wrapAgentColorHost(["codex","--no-daemon"]),["codex","--no-daemon"]);
 assert.equal(launchPlan({...args,machine:null,folder:"/Users/me/test"})[1].machine,"");
 assert.equal(webUrl("localhost:5173/hello"),"http://localhost:5173/hello");
 for(const bad of ["file:///tmp","javascript:void(0)","https://a@b.co","http://localhost:65540","http://test/\\bad","http://test/\narg"])

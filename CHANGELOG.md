@@ -8,6 +8,36 @@ The default branch switched to Ultra-herdr Desktop at 3.0.1. The previous TUI pl
 - Pick the Codex account locally on each device. Missing or invalid account choices never select a different account.
 - Version 3.0.1 checks the task and Core acknowledgement before clearing unread results. Version 3.0.0 unified status, quota and deployment checks across profiles.
 
+## 3.8.1 — 2026-12-25
+
+- 프로젝트 목록에서 연결된 하위 워크트리가 부모 프로젝트 바로 아래에 2단 트리 연결선(`├─`·`└─`)·들여쓰기·전용 브랜치 배지 및 인라인 브랜치명과 함께 하위 프로젝트 계층으로 표시되도록 개선했다. 하위 워크트리에서 작업이 진행되거나 완료되면 부모 프로젝트 묶음 전체가 해당 최신 작업순 위치로 함께 이동하며, 원격 Git 조회 완료 전에도 `.herdr/worktrees/` 경로를 기준으로 즉시 부모 아래에 배치된다.
+- Nested linked sub-worktrees directly beneath their parent project with 2-level tree connectors (`├─` / `└─`), indentation, a dedicated branch badge, and inline branch labels, lifting the parent project cluster to the sub-worktree's latest activity timestamp and inferring `.herdr/worktrees/` hierarchy immediately before remote Git checks complete.
+
+## 3.8.0 — 2026-12-25
+
+- 에이전트 목록과 프로젝트 목록의 기본 정렬을 기기별 블록 분리 대신 전체 기기 통합 최신 작업순 자동 정렬로 개편했다. 확인 필요·작업 중·미확인 완료 항목을 최우선으로 두고, 대기 세션과 프로젝트는 기기 구분 없이 가장 최근에 작업한 시각순으로 자동 정렬되며 상단 기기 막대는 1줄 필터·새 프로젝트 바로 압축했다.
+- Switched Agents and Projects to unified cross-device recent-work sorting by default: needs-attention, working, and unread-done items appear first, followed by idle sessions and projects ordered chronologically across all connected machines under a compact 1-row machine filter strip.
+
+## 3.7.10 — 2026-12-25
+
+- Windows 중첩 ConPTY 환경에서 AGY 세션의 초기 OSC 7501 상태 보고가 누락되던 문제를 해결해 Herdr 터미널 내부 AGY 실행 시 네이티브 상태 보고(`AGY_CLI_OSC7501=on`)를 자동 활성화하고, 실행 중인 세션도 색상 호스트 핫리로드만으로 상태가 즉시 복구되도록 보완했다. 정리(`settled`)된 비활성 탭에서도 작업 중·확인 필요 세션은 세션 트리에 유지한다.
+- Fixed missing AGY OSC 7501 status reporting under nested Windows ConPTY by enabling `AGY_CLI_OSC7501=on` inside Herdr terminals with zero-downtime hot-reload recovery, and kept `working` / `blocked` sessions visible inside settled inactive tabs.
+
+## 3.7.9 — 2026-12-25
+
+- 이중 ConPTY 및 원격 연결 구간에서 청크 경계로 쪼개진 마우스 휠·클릭 SGR 시퀀스가 입력창 텍스트로 유입되던 현상을 차단하고, Herdr 내부의 불필요한 창 크기 조회(`\x1b[18t`) 폴링을 중단했다.
+- Reassembled split SGR mouse sequences across chunk boundaries and expiry flushes so scroll fragments never leak into terminal prompts, and disabled `\x1b[18t` window-size polling inside Herdr panes.
+
+## 3.7.8 — 2026-12-24
+
+- 새 Worktree 생성(`ultra-new-menu` 및 `ultra-tools/worktree.js`) 시 스페이스가 실행되는 기기의 원본 저장소 아래 `.herdr/worktrees/<브랜치>`에 체크아웃하고 Git 로컬 제외 목록(`info/exclude`)을 자동 등록하도록 추가했다.
+- Added repository-local worktree creation under `<repo>/.herdr/worktrees/<branch>` on the target space's machine (`ultra-new-menu` and `ultra-tools/worktree.js`) with automatic `.git/info/exclude` registration and Windows reserved-name protection.
+
+## 3.7.0–3.7.7 — 2026-12-22
+
+- Codex·Claude Code·AGY의 실시간 하단 입력창과 스크롤백 내 제출된 사용자 대화 카드를 고대비 반전 3줄 이상 풀폭 패딩 카드로 통일해 에이전트 답변과 즉시 구분되도록 개선했다(`agent-colors-host.cjs` 및 `composer-colors.cjs`). 새 탭·복구·셸 직접 실행 모두 지원하며, 창 크기 변경(`SIGWINCH`) 동기화 재출력과 Windows Claude 보조 상태 전달을 함께 보강했다.
+- Added high-contrast full-width 3-row padded composer and scrollback user-message cards across Codex, Claude Code, and AGY (`agent-colors-host.cjs` and `composer-colors.cjs`), covering new tabs, resumed sessions, and direct shell launches with resize-artifact cleanup and Windows Claude status forwarding.
+
 ## 3.6.6 — 2026-12-21
 
 - 예측 제안 칩 클릭·단축키(`Ctrl+Shift+1~3`) 수락 및 프롬프트 데스크(`ultra-tools/desk.js`) 붙여넣기에서 Herdr 모드 샌드박스의 클립보드 읽기 권한 거부를 안전하게 처리하고, 클릭 핸들러 안에서 동기 클립보드 쓰기 → `pane.focus` → `terminal.paste`(자동 전송 금지 유지)를 실행하며 같은 턴의 확인 상태 전환(`done` → `idle`) 중에도 제안 칩이 유지되도록 보강했다.

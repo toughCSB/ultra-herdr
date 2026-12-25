@@ -23,22 +23,47 @@ export function projectMatches(spaces, archive, machine, folder) {
     archived:matches.some(s => bindings.get(s.id)?.archived)};
 }
 
+function agentKindOf(a) {
+  const key = String(a?.key ?? '').toLowerCase();
+  const tokens = (a?.run ?? []).map(x => String(x).replaceAll('\\', '/').split('/').pop().replace(/\.(?:exe|cmd|bat)$/i, '').toLowerCase());
+  if (key === 'codex' || tokens[0] === 'codex') return 'codex';
+  if (key === 'antigravity' || tokens.includes('agy') || tokens[0] === 'antigravity') return 'agy';
+  if (key === 'claude' || tokens.includes('claude')) return 'claude';
+  return tokens[0] ?? '';
+}
+
 export function agentOptions(list, hasAgy) {
   const options = list.filter(a => a.installed && a.run?.length).map(a => {
     const run = [...a.run];
-    if (/^(codex|codex\.exe)$/i.test(run[0]) && !run.includes('--no-daemon')) run.splice(1,0,'--no-daemon');
-    return {name:/^agy(\.exe)?$/i.test(run[0])?"AGY":a.name,run,icon:a.icon,tint:a.tint};
+    const kind = agentKindOf(a);
+    if (kind === 'codex' && /^(codex|codex\.exe)$/i.test(run[0]) && !run.includes('--no-daemon')) run.splice(1,0,'--no-daemon');
+    return {name:kind === 'agy' ? "AGY" : a.name, run, icon:a.icon, tint:a.tint, kind};
   });
-  if (hasAgy && !options.some(a => /^(agy|antigravity)(\.exe)?$/i.test(a.run[0])))
-    options.push({name:'AGY',run:['agy'],icon:'icons/antigravity.svg',tint:false});
-  const order = a => ({codex:0,agy:1,claude:2})[a.run[0]] ?? 3;
-  return [...options.sort((a,b)=>order(a)-order(b)), {name:'터미널',run:null}];
+  if (hasAgy && !options.some(a => a.kind === 'agy'))
+    options.push({name:'AGY',run:['agy'],icon:'icons/antigravity.svg',tint:false,kind:'agy'});
+  const order = a => ({codex:0,agy:1,claude:2})[a.kind] ?? 3;
+  return [...options.sort((a,b)=>order(a)-order(b)).map(({kind:_k,...rest})=>rest), {name:'터미널',run:null}];
 }
 
-export function launchPlan({spaces, archive, machine, folder, agent, target}) {
+export function wrapAgentColorHost(argv) {
+  if (!Array.isArray(argv) || !argv.length) return argv;
+  if (argv.some(x => String(x).includes('agent-colors-host.cjs'))) return argv;
+  const head = String(argv[0] ?? '');
+  const base = head.replaceAll('\\', '/').split('/').pop().replace(/\.(?:exe|cmd|bat)$/i, '').toLowerCase();
+  if (base !== 'agy' && base !== 'antigravity' && base !== 'claude') return argv;
+  const kind = base === 'claude' ? 'claude' : 'agy';
+  const boot =
+    "const p=require('path').join(require('os').homedir(),'.config','herdr-app','mods','ultra-chrome','agent-colors-host.cjs');" +
+    "if(require('fs').existsSync(p))require(p).runCli();" +
+    "else{const r=require('child_process').spawnSync(process.argv[2],process.argv.slice(3),{stdio:'inherit'});process.exit(r.status??1);}";
+  return ['node', '-e', boot, kind, ...argv];
+}
+
+export function launchPlan({spaces, archive, machine, folder, agent, target, colorHost = false}) {
   if (!folder || !agent || !/^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(folder)) throw Error('절대 경로와 실행할 프로그램을 선택하세요.');
   const {open,archived} = projectMatches(spaces,archive,machine,folder);
-  const args = {folder, ...(agent.run ? {argv:agent.run} : {})};
+  const effectiveArgv = agent.run ? (colorHost ? wrapAgentColorHost(agent.run) : agent.run) : null;
+  const args = {folder, ...(effectiveArgv ? {argv:effectiveArgv} : {})};
   if (target) {
     if (!open.some(s => s.id === target)) throw Error('선택한 프로젝트가 바뀌었습니다.');
     return ['tab.new', {...args, space:target}];

@@ -217,6 +217,10 @@ export class Menu {
       const space=this.target.space;
       if(!findSpace(space)) {host.error="프로젝트가 더 이상 열려 있지 않습니다.";cx.notify();return;}
       host.dismiss();
+      if(item.worktree==="new") {
+        openOverlay({mod:"ultra-tools",kind:"dialog",width:560,height:240,props:{tool:"worktree",space}});
+        return;
+      }
       openOverlay({mod:"worktree",kind:"dialog",width:item.worktree==="open"?560:440,height:item.worktree==="open"?480:260,
         props:{space,action:item.worktree}});
       return;

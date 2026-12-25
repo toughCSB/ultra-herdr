@@ -22,7 +22,7 @@ class DistributionRulesTests(unittest.TestCase):
                         self.assertTrue(device.allowed(path), path)
                         self.assertEqual(base64.b64decode(files[path]), source.read_bytes(), path)
             self.assertEqual(set(device.managed_mods(files)),
-                             set(device.MODS) | set(device.POWER_MODS) |
+                             set(device.MODS) | set(device.OVERLAY_MODS) | set(device.POWER_MODS) |
                              ({'skillshare'} if name in ('Mac', 'SV') else set()))
             self.assertEqual(set(files), set(ultra.file_hashes(files)))
 

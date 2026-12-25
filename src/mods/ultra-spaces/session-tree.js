@@ -32,8 +32,10 @@ export function sessionsBySpace(projects,placed,terminals,agents,focus,hidden,wo
   for(const s of projects){
     const items=[];
     for(const tab of s.tabs??[]){
-      if(tab.settled&&!tab.active)continue;
       const members=byTab.get(tab.id)??[];
+      const urgent=tab.status==="working"||tab.status==="blocked"||
+        members.some(p=>{const st=agentsById.get(p.terminal)?.status??p.status;return st==="working"||st==="blocked";});
+      if(tab.settled&&!tab.active&&!urgent)continue;
       for(const [i,p] of members.entries()){
         const a=agentsById.get(p.terminal),term=live.get(p.terminal);
         const program=a?.program??p.program??term.program;
@@ -50,8 +52,8 @@ export function sessionsBySpace(projects,placed,terminals,agents,focus,hidden,wo
           name:hidden?"세션 "+(items.length+1):name,status:a?.status??"idle"});
       }
     }
-    items.sort((a,b)=>workPriority(RANK[b.status])-workPriority(RANK[a.status])||
-      (workTime?workTime.agent(b.terminal)-workTime.agent(a.terminal):0));
+    items.sort((a,b)=>(RANK[b.status]??0)-(RANK[a.status]??0)||
+      (workTime?(workTime.terminal?workTime.terminal(b.terminal)-workTime.terminal(a.terminal):workTime.agent(b.terminal)-workTime.agent(a.terminal)):0));
     if(items.length)result.set(s.id,items);
   }
   return result;
@@ -60,7 +62,7 @@ export function sessionsBySpace(projects,placed,terminals,agents,focus,hidden,wo
 function valid(item){
   return panes().some(p=>p.pane===item.pane&&p.tab===item.tab&&p.terminal===item.terminal);
 }
-export function sessionRow(t,item,last,hidden){
+export function sessionRow(t,item,last,hidden,parentTree=null){
   const {name,active,pane,terminal,status,provider,program}=item;
   const hint=[name,provider,hidden?null:terminal,stateName(status)].filter(Boolean).join(" · ");
   const urgent=status==="blocked"||status==="working";
@@ -84,10 +86,13 @@ export function sessionRow(t,item,last,hidden){
     .child(status==="idle"?h_flex().size(14).items_center().justify_center().flex_none()
       .child(div().size(7).rounded_full().border_1().border_color(t.dim)):indicator(t,status,16));
   const mid=Math.floor(CHILD_H/2);
-  const guide=div().relative().w(22).h(CHILD_H).flex_none()
-    .child(div().absolute().left(12).top(0).h(last?mid+1:CHILD_H).w(1).bg(t.border))
-    .child(div().absolute().left(12).top(mid).w(9).h(active?2:1).bg(active?t.edge:t.border));
-  return h_flex().h(CHILD_H).flex_none().items_center().child(guide).child(row);
+  const guide=div().relative().w(parentTree?18:22).h(CHILD_H).flex_none()
+    .child(div().absolute().left(parentTree?8:12).top(0).h(last?mid+1:CHILD_H).w(1).bg(t.border))
+    .child(div().absolute().left(parentTree?8:12).top(mid).w(9).h(active?2:1).bg(active?t.edge:t.border));
+  if(!parentTree)return h_flex().h(CHILD_H).flex_none().items_center().child(guide).child(row);
+  const trunk=div().relative().w(22).h(CHILD_H).flex_none()
+    .when(parentTree==="├─",el=>el.child(div().absolute().left(12).top(0).h(CHILD_H).w(1).bg(t.border)));
+  return h_flex().h(CHILD_H).flex_none().items_center().child(trunk).child(guide).child(row);
 }
 
 function control(t,id,icon,title,click){

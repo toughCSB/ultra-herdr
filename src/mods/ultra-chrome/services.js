@@ -85,11 +85,13 @@ export function syncCodexTasks(state, cx) {
     }
 }
 
+const COLORED_AGENT_APPS = new Set(['codex', 'claude-code', 'claude', 'antigravity', 'agy', 'omo', 'opencode']);
+
 export function syncTerminalColors(state, cx, refresh = false, name = currentTheme()) {
     if (herdr.checking?.()) return;
     const t = theme();
     const request = { name, background: t.background, foreground: name === 'ultra-pink' ? '#a82f67' : t.foreground,
-      addresses: [...new Set([...panes().map(p => p.terminal), ...herdr.terminals().filter(t => t.status?.app === 'codex').map(t => t.address)].filter(Boolean))].sort() };
+      addresses: [...new Set([...panes().map(p => p.terminal), ...herdr.terminals().filter(t => COLORED_AGENT_APPS.has(String(t.status?.app ?? '').toLowerCase())).map(t => t.address)].filter(Boolean))].sort() };
     const stamp = JSON.stringify(request);
     if (state.colorsBusy || Date.now() < (state.colorsRetryAt ?? 0) || (!refresh && stamp === state.colorsStamp)) return;
     state.colorsBusy = true;
@@ -105,6 +107,16 @@ export function syncTerminalColors(state, cx, refresh = false, name = currentThe
         receipt = {name, written:summary.written, protected:summary.protected, failed:summary.failed, skipped:summary.skipped};
         if (result.code !== 0 || summary.failed) throw new Error('Terminal color sync incomplete');
         state.colorsStamp = stamp;
+        const cachedMenu = shared("new-menu.agents");
+        if (cachedMenu && typeof cachedMenu === "object") {
+          const stale = Object.values(cachedMenu).some(list =>
+            Array.isArray(list) && list.some(a =>
+              a?.installed && (a.key === "antigravity" || a.key === "claude") &&
+              !a.run?.some?.(part => String(part).includes("agent-colors-host.cjs"))
+            )
+          );
+          if (stale) setShared("new-menu.agents", null);
+        }
       } catch (error) {
         state.colorsStamp = null;
         state.colorsRetryAt = Date.now() + 10000;

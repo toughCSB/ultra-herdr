@@ -1,12 +1,12 @@
 # Third-party notices / 제3자 고지
 
-This is the modified Ultra-herdr Desktop 3.0.2 source distribution. The repository's existing [LICENSE](LICENSE) retains the original project's MIT notice. It does not replace the licenses or notices that apply to the third-party portions listed below. References to installed software describe integration requirements; they do not mean that those complete products are bundled here.
+This is the modified Ultra-herdr Desktop 3.8.1 source distribution. The repository's existing [LICENSE](LICENSE) retains the original project's MIT notice. It does not replace the licenses or notices that apply to the third-party portions listed below. References to installed software describe integration requirements; they do not mean that those complete products are bundled here.
 
-수정된 Desktop 3.0.2 공개본입니다. 저장소의 기존 MIT `LICENSE`는 유지하며, 아래 포함 부분의 별도 라이선스와 고지를 대신하지 않습니다. 설치 연동 제품 전체를 이 저장소에 포함한다는 뜻은 아닙니다.
+수정된 Desktop 3.8.1 공개본입니다. 저장소의 기존 MIT `LICENSE`는 유지하며, 아래 포함 부분의 별도 라이선스와 고지를 대신하지 않습니다. 설치 연동 제품 전체를 이 저장소에 포함한다는 뜻은 아닙니다.
 
 ## Herdr Power Tools and Herdr-derived code
 
-Portions of `src/mods/agent-usage/`, `src/mods/file-explorer/`, `src/mods/git-panel/`, `src/mods/go-to-file/`, `src/mods/project-search/`, `src/mods/tabs-names/`, and `src/mods/pane-names/` are modified from Herdr Power Tools (source revision `2905ddac`) and, through it or directly, Herdr mods. Changes include Ultra-herdr project-folder selection, multi-agent usage statistics, and tab and pane presentation. These derived portions remain subject to Apache License 2.0 and the applicable upstream attribution. See the retained [Power Tools Apache-2.0 license](docs/licenses/power-tools-LICENSE.txt) and [Power Tools/Herdr notice](docs/licenses/power-tools-NOTICE.txt). File-level change comments provide further detail. Herdr itself and the full Power Tools installation are external prerequisites and are not bundled in this source distribution.
+Portions of `src/mods/agent-usage/`, `src/mods/file-explorer/`, `src/mods/git-panel/`, `src/mods/go-to-file/`, `src/mods/project-search/`, `src/mods/tabs-names/`, and `src/mods/pane-names/` are modified from Herdr Power Tools (source revision `2905ddac`) and, through it or directly, Herdr mods, and `src/mods/ultra-new-menu/` plus branch slug rules in `src/mods/ultra-tools/worktree.mjs` adapt Herdr v0.1.21's built-in mods. Changes include Ultra-herdr project-folder selection, repository-local worktree creation, multi-agent usage statistics, and tab and pane presentation. These derived portions remain subject to Apache License 2.0 and the applicable upstream attribution. See the retained [Power Tools Apache-2.0 license](docs/licenses/power-tools-LICENSE.txt), [Power Tools/Herdr notice](docs/licenses/power-tools-NOTICE.txt), and [Herdr app notice](docs/licenses/herdr-app-NOTICE.txt). File-level change comments provide further detail. Herdr itself and the full Power Tools installation are external prerequisites and are not bundled in this source distribution.
 
 해당 모드의 Power Tools·Herdr 유래 부분은 수정본입니다. Apache-2.0 원문과 원저작물 고지는 위 두 파일을 참조하세요. Herdr 앱과 Power Tools 전체 설치본은 별도입니다.
 

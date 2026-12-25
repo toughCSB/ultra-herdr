@@ -1134,9 +1134,9 @@ function partsUnder(p, dir) {
   return p.startsWith(dir + '/') ? p.slice(dir.length + 1).split('/') : null;
 }
 
-function claudeWorktree(p) {
-  const m = p.match(WIN_PATH.test(p) ? /^(.+?)[\\/]\.claude[\\/]worktrees[\\/][^\\/]+([\\/].*)?$/ : /^(.+?)\/\.claude\/worktrees\/[^/]+(\/.*)?$/);
-  return m && !/^[a-z]:$/i.test(m[1]) ? m[1] + (m[2] || '') : p; // not C:\.claude\worktrees\x, as not /.claude/worktrees/x
+function projectLocalWorktree(p) {
+  const m = p.match(WIN_PATH.test(p) ? /^(.+?)[\\/]\.(?:claude|herdr)[\\/]worktrees[\\/][^\\/]+([\\/].*)?$/i : /^(.+?)\/\.(?:claude|herdr)\/worktrees\/[^/]+(\/.*)?$/);
+  return m && !/^[a-z]:$/i.test(m[1]) ? m[1] + (m[2] || '') : p;
 }
 
 function decodeProjdir(dir) {
@@ -1149,7 +1149,7 @@ function projectMapper(raws, wt) {
   const byBase = new Map();
   for (const r of raws) {
     if (r.where !== 'host') continue;
-    const p = claudeWorktree(r.path);
+    const p = projectLocalWorktree(r.path);
     if (partsUnder(p, wt)) continue;
     const win = WIN_PATH.test(p);
     const b = win ? baseName(p).toLowerCase() : baseName(p);
@@ -1159,7 +1159,7 @@ function projectMapper(raws, wt) {
   }
   const unique = (b) => { const s = byBase.get(b); return s && s.size === 1 ? [...s.values()][0] : null; };
   return (p) => {
-    p = claudeWorktree(p);
+    p = projectLocalWorktree(p);
     const rest = partsUnder(p, wt);
     if (rest && rest.length >= 2 && rest[0]) {
       const repo = unique(WIN_PATH.test(p) ? rest[0].toLowerCase() : rest[0]) || wt + sepOf(wt) + rest[0];

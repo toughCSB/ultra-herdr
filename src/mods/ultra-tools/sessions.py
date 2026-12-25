@@ -204,6 +204,27 @@ def rows(limit=LIMIT):
     return dict(rows=found, issues=issues)
 
 
+def child_claude_pids(pid):
+    if os.name == "nt":
+        try:
+            import psutil
+            return [p.pid for p in psutil.Process(pid).children() if p.name().lower() == "claude.exe"]
+        except Exception:
+            try:
+                query = (f'Get-CimInstance Win32_Process -Filter "ParentProcessId={int(pid)}" | '
+                         'Where-Object Name -eq "claude.exe" | Select-Object -ExpandProperty ProcessId')
+                out = subprocess.check_output(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", query], timeout=4)
+                return [int(line) for line in out.splitlines() if line.isdigit()]
+            except Exception:
+                return []
+    try:
+        ps = subprocess.run(["/bin/ps", "-axo", "pid=,ppid=,comm="], capture_output=True, timeout=3)
+        rows = (line.split(None, 2) for line in ps.stdout.decode("utf8", "replace").splitlines())
+        return [int(p) for p, ppid, exe in rows if ppid == str(pid) and Path(exe).name == "claude"]
+    except Exception:
+        return []
+
+
 def live_claude(hints):
     result = {}
     folder = Path.home() / ".claude" / "sessions"
@@ -213,14 +234,16 @@ def live_claude(hints):
         address, pid, cwd = item.get("address"), item.get("pid"), item.get("cwd")
         if not isinstance(address, str) or not re.fullmatch(r"t[a-z0-9]+", address) or not isinstance(pid, int) or pid <= 0 or not valid_folder(cwd):
             continue
-        file = folder / f"{pid}.json"
-        try:
-            data = json.loads(file.read_bytes())
-            sid = data.get("sessionId")
-            if data.get("pid") == pid and isinstance(sid, str) and UUID.fullmatch(sid) and normal(data.get("cwd")) == normal(cwd):
-                result[address] = sid
-        except (OSError, ValueError, UnicodeError):
-            continue
+        for candidate_pid in [pid, *child_claude_pids(pid)]:
+            file = folder / f"{candidate_pid}.json"
+            try:
+                data = json.loads(file.read_bytes())
+                sid = data.get("sessionId")
+                if data.get("pid") == candidate_pid and isinstance(sid, str) and UUID.fullmatch(sid) and normal(data.get("cwd")) == normal(cwd):
+                    result[address] = sid
+                    break
+            except (OSError, ValueError, UnicodeError):
+                continue
     return result
 
 
@@ -287,7 +310,8 @@ def restart(request, call=cli, delay=time.sleep):
         resume="codex --no-daemon resume "+sid
     else:
         valid=live_claude([dict(address=address,pid=fg["pid"],cwd=cwd)]).get(address)==sid
-        resume="claude --resume "+sid
+        host=Path.home()/".config/herdr-app/mods/ultra-chrome/agent-colors-host.cjs"
+        resume=(f'node "{host}" claude claude --resume {sid}' if host.is_file() else "claude --resume "+sid)
     if not valid:
         raise ValueError("현재 대화 ID를 확정할 수 없어 재시작하지 않았습니다.")
     call("send","--if","idle",address,"/exit")

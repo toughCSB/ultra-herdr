@@ -666,7 +666,7 @@ export default class Tabs extends View {
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => {
           const f=focused(), current=spaces().find(s=>s.id===f?.space);
           if(launchFolder(current,f?.cwd).folder)run("ultra-chrome.launch");
-          else openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 });
+          else openOverlay({ mod: "ultra-new-menu", kind: "popup", width: 250, height: 512 });
         })))
       .child(div().flex_1())
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()

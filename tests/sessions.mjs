@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-const {sameFolder,resumeArgs,liveMatch,targetPlan}=await import(pathToFileURL(process.cwd()+'/src/mods/ultra-tools/sessions-model.mjs'));
+const {sameFolder,resumeArgs,wrapResumeColorHost,liveMatch,targetPlan}=await import(pathToFileURL(process.cwd()+'/src/mods/ultra-tools/sessions-model.mjs'));
 const id='01900001-0000-7000-8000-000000000008';
 const row={agent:'Codex',id,cwd:'/work/project',on:null,windows:false};
 assert.deepEqual(resumeArgs(row),['codex','--no-daemon','resume',id]);
 assert.deepEqual(resumeArgs({...row,agent:'Claude'}),['claude','--resume',id]);
+const wrappedClaude=resumeArgs({...row,agent:'Claude'},{colorHost:true});
+assert.equal(wrappedClaude[0],'node');
+assert.equal(wrappedClaude[3],'claude');
+assert.deepEqual(wrappedClaude.slice(4),['claude','--resume',id]);
+assert.deepEqual(wrapResumeColorHost(['codex','--no-daemon','resume',id]),['codex','--no-daemon','resume',id]);
 assert.throws(()=>resumeArgs({...row,id:'--last'}));
 assert.throws(()=>resumeArgs({...row,cwd:'project'}));
 assert.equal(sameFolder('C:\\Work\\Project\\','c:/work/project',true),true);

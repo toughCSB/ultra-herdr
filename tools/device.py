@@ -11,6 +11,7 @@ import sys
 import uuid
 
 MODS = ('ultra-agents', 'ultra-archive', 'ultra-chrome', 'ultra-picker', 'ultra-spaces', 'ultra-tools')
+OVERLAY_MODS = ('ultra-new-menu',)
 KEY = 'layout:ultra-herdr'
 LAYOUT = 'layouts/ultra-herdr.json'
 THEMES = ('blue', 'pink', 'brown', 'nova', 'ray')
@@ -80,6 +81,7 @@ def managed_mods(paths, *, installed=False):
     """Check targets from managed file names, also used by the installed reader."""
     paths = set(paths)
     names = list(MODS)
+    names.extend(mod for mod in OVERLAY_MODS if f'mods/{mod}/main.js' in paths)
     names.extend(mod for mod in POWER_MODS if (
         POWER_INSTALLED_MARKERS[mod] in paths if installed
         else any(path in paths for path in POWER_CHECK_FILES[mod])))
@@ -132,7 +134,7 @@ def allowed(name):
     if name in SKILLSHARE or name in ('mods/ultra-chrome/device.py', 'mods/ultra-chrome/fleet_status.py',
                                      'mods/ultra-tools/timeline.py'):
         return True
-    return (len(p.parts) == 3 and p.parts[0] == 'mods' and p.parts[1] in MODS
+    return (len(p.parts) == 3 and p.parts[0] == 'mods' and p.parts[1] in (*MODS, *OVERLAY_MODS)
             and p.suffix in ('.js', '.mjs', '.cjs', '.json', '.svg') and p.name != 'jsconfig.json'
             and not p.name.endswith('.test.mjs'))
 
@@ -220,7 +222,8 @@ def app_status():
 
 
 def health(home, check=False, *, removed=()):
-    markers = (*POWER_INSTALLED_MARKERS.values(), 'mods/skillshare/inventory.py')
+    markers = (*POWER_INSTALLED_MARKERS.values(), 'mods/skillshare/inventory.py',
+               *(f'mods/{mod}/main.js' for mod in OVERLAY_MODS))
     names = managed_mods((path for path in markers if (home / path).is_file()), installed=True)
     checks = {name: command(['herdr-app', 'check', str(home / 'mods' / name)])
               for name in names if f'mods/{name}/main.js' not in removed} if check else None
@@ -238,7 +241,7 @@ def external_missing_mods(home):
     missing = {}
     for message in previous.get('errors', []):
         match = re.fullmatch(r'mod ([\w.-]+): no mod folder ~/\.config/herdr-app/mods/\1', message)
-        if (match and match[1] not in (*MODS, 'skillshare') and match[1].encode() not in layout
+        if (match and match[1] not in (*MODS, *OVERLAY_MODS, 'skillshare') and match[1].encode() not in layout
                 and not (home/'mods'/match[1]).exists()):
             missing[message] = match[1]
     return missing
@@ -269,7 +272,7 @@ def inspect(home, state, request, core):
     files = {name: fingerprint(home, name) for name in request['paths']}
     receipt = read(state / 'installed.json')
     extras = []
-    for mod in MODS:
+    for mod in (*MODS, *OVERLAY_MODS):
         for p in (home / 'mods' / mod).glob('*'):
             rel = p.relative_to(home).as_posix()
             if p.is_file() and allowed(rel) and rel not in files:

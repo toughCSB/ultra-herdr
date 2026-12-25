@@ -66,8 +66,8 @@ const SORTS = [
   { id: "priority", label: "Priority", icon: "clock" },
   { id: "grouped", label: "Grouped by space", icon: "layers" },
 ];
-// Ultra-herdr's workspace grouping is the default; an existing choice still wins.
-const sortOf = (id = shared("agents.sort")) => SORTS.find((s) => s.id === id) ?? SORTS[1];
+// Priority + recent-work chronological ordering is the default; an existing choice still wins.
+const sortOf = (id = shared("agents.sort")) => SORTS.find((s) => s.id === id) ?? SORTS[0];
 const SECTION = { 4: "Needs you", 3: "Working", 2: "Done", 1: "Idle", 0: "Unknown" };
 const SECTION_STATUS = { 4: "blocked", 3: "working", 2: "done", 0: "unknown" };
 const ROW = 28, SMALL_ROW = 26, NOVA_GAP = 3, NOVA_ROW = 49 + NOVA_GAP;
@@ -337,32 +337,41 @@ export default class Agents extends View {
       urgency.set(a.address, branch.reduce((rank, s) => Math.max(rank, RANK[kidStatus(s.t, this.listed)] ?? 0), this.rank(a)));
     }
     const rankOf = (a) => urgency.get(a.address);
-    const time = recentWork(projects, list, all);
+    const time = recentWork(projects, list, all, ps);
     const newest = (a,b) => time.agent(b.address)-time.agent(a.address);
     this.prunePins(cx, all);
     const pinOrder=new Map(this.pins.map((p,i)=>[p,i]));
     const pinIndex=a=>pinOrder.get(a.address)??pinOrder.size;
     const priority=a=>workPriority(rankOf(a));
-    const pinSection=a=>byPriority&&!priority(a)&&pinOrder.has(a.address);
+    const pinSection=a=>byPriority&&rankOf(a)<=RANK.idle&&pinOrder.has(a.address);
     if (byPriority) {
-      // A live pinned session belongs in its status section, never twice.
-      list=[...list].sort((a,b)=>{
-        const urgent=priority(b)-priority(a);
-        if(urgent)return urgent;
-        if(pinSection(a)||pinSection(b))return pinIndex(a)-pinIndex(b);
-        return rankOf(b)-rankOf(a)||time.deviceOrder(a.space,b.space)||pinIndex(a)-pinIndex(b)||newest(a,b);
-      });
+      // Needs you (blocked) > Working > Unread Done > Pinned idle > Idle,
+      // each ordered strictly by most recent work across all devices.
+      const bucket = a => {
+        const r = rankOf(a) ?? RANK.unknown;
+        if (r >= RANK.done) return r + 1;
+        if (pinSection(a)) return 2;
+        return r;
+      };
+      list=[...list].sort((a,b)=>
+        bucket(b)-bucket(a)||newest(a,b)||pinIndex(a)-pinIndex(b)||time.deviceOrder(a.space,b.space)
+      );
     } else {
       const projectsById=new Map();
       for(const a of list){
         if(!projectsById.has(a.space))projectsById.set(a.space,[]);
         projectsById.get(a.space).push(a);
       }
-      const compare=(a,b)=>priority(b)-priority(a)||pinIndex(a)-pinIndex(b)||newest(a,b)||rankOf(b)-rankOf(a);
+      const groupRank=spaceId=>Math.max(...(projectsById.get(spaceId)??[]).map(rankOf));
+      const groupBucket=spaceId=>{
+        const r=groupRank(spaceId);
+        return r>=RANK.done?r:1;
+      };
+      const compare=(a,b)=>priority(b)-priority(a)||rankOf(b)-rankOf(a)||newest(a,b)||pinIndex(a)-pinIndex(b);
       list=[...projectsById.values()]
         .map(members=>members.sort(compare))
-        .sort(([a],[b])=>time.deviceOrder(a.space,b.space)||priority(b)-priority(a)||
-          pinIndex(a)-pinIndex(b)||time.space(b.space)-time.space(a.space)||rankOf(b)-rankOf(a))
+        .sort(([a],[b])=>groupBucket(b.space)-groupBucket(a.space)||time.space(b.space)-time.space(a.space)||
+          groupRank(b.space)-groupRank(a.space)||pinIndex(a)-pinIndex(b)||time.deviceOrder(a.space,b.space))
         .flat();
     }
     setAgentOrder(list.map((a) => a.address));
